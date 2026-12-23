@@ -1,0 +1,653 @@
+<!-- 插件自定义安装模态框 -->
+    <div class="modal" id="pluginCustomInstallModal"
+         onclick="if(event.target===this) PluginManager.closeCustomInstallModal()"
+         style="display:none;position:fixed;inset:0;background:rgba(44,24,16,0.45);backdrop-filter:blur(4px);z-index:1000;align-items:center;justify-content:center;">
+        <div class="modal-content" style="max-width:480px;width:90%;animation:fadeSlideDown 0.22s ease;">
+            <div class="modal-header">
+                <h3>Cài đặt tiện ích tùy chỉnh</h3>
+                <button class="modal-close" onclick="PluginManager.closeCustomInstallModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Tên tiện ích <span style="color:var(--clr-danger);">*</span></label>
+                    <input type="text" class="form-input" id="customPluginName" placeholder="Ví dụ: moemail">
+                    <div class="form-hint">Dùng làm tên tệp tiện ích (.py) và tên provider, nên dùng chữ thường + gạch dưới.</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Địa chỉ tải <span style="color:var(--clr-danger);">*</span></label>
+                    <input type="url" class="form-input" id="customPluginUrl" placeholder="https://raw.githubusercontent.com/xxx/plugin.py">
+                    <div class="form-hint">Dán địa chỉ tải bản gốc của tệp .py tiện ích (GitHub raw / Gitee / máy chủ riêng).</div>
+                </div>
+                <div style="padding:0.7rem 0.9rem;background:rgba(192,57,43,0.05);border:1px solid rgba(192,57,43,0.2);border-radius:6px;font-size:0.78rem;color:var(--clr-danger);">
+                    ⚠️ Mã tiện ích chạy trực tiếp trên máy chủ, chỉ cài tiện ích từ nguồn tin cậy.
+                </div>
+            </div>
+            <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:0.5rem;">
+                <button class="btn btn-sm" onclick="PluginManager.closeCustomInstallModal()">Hủy</button>
+                <button class="btn btn-sm btn-primary" onclick="PluginManager.customInstall()">Cài đặt</button>
+            </div>
+        </div>
+    </div>
+
+<!-- 添加分组模态框 -->
+    <div class="modal" id="addGroupModal" onclick="if(event.target === this) hideAddGroupModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="groupModalTitle">Thêm nhóm</h3>
+                <button class="modal-close" onclick="hideAddGroupModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Tên nhóm</label>
+                    <input type="text" class="form-input" id="groupName" placeholder="Nhập tên nhóm">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Mô tả nhóm</label>
+                    <input type="text" class="form-input" id="groupDescription" placeholder="Tùy chọn">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Màu nhóm</label>
+                    <div class="color-picker-group" id="colorPicker">
+                        <div class="color-option selected" style="background-color: #B85C38" data-color="#B85C38"></div>
+                        <div class="color-option" style="background-color: #3A7D44" data-color="#3A7D44"></div>
+                        <div class="color-option" style="background-color: #C8963E" data-color="#C8963E"></div>
+                        <div class="color-option" style="background-color: #0078d4" data-color="#0078d4"></div>
+                        <div class="color-option" style="background-color: #107c10" data-color="#107c10"></div>
+                        <div class="color-option" style="background-color: #ff8c00" data-color="#ff8c00"></div>
+                        <div class="color-option" style="background-color: #e81123" data-color="#e81123"></div>
+                        <div class="color-option" style="background-color: #5c2d91" data-color="#5c2d91"></div>
+                        <div class="color-option" style="background-color: #008272" data-color="#008272"></div>
+                        <div class="color-option" style="background-color: #00bcf2" data-color="#00bcf2"></div>
+                        <div class="color-option" style="background-color: #ff6f61" data-color="#ff6f61"></div>
+                        <div class="color-option" style="background-color: #744da9" data-color="#744da9"></div>
+                        <div class="color-option" style="background-color: #f7630c" data-color="#f7630c"></div>
+                        <div class="color-option" style="background-color: #038387" data-color="#038387"></div>
+                        <div class="color-option" style="background-color: #c239b3" data-color="#c239b3"></div>
+                        <div class="color-option" style="background-color: #6b69d6" data-color="#6b69d6"></div>
+                    </div>
+                    <div class="custom-color-row">
+                        <input type="color" class="custom-color-input" id="customColorInput" value="#B85C38"
+                            onchange="selectCustomColor(this.value)">
+                        <span class="custom-color-label">Màu tùy chỉnh</span>
+                        <input type="text" class="custom-color-hex" id="customColorHex" placeholder="#000000"
+                            maxlength="7" onchange="selectCustomColorHex(this.value)">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Cài đặt proxy</label>
+                    <input type="text" class="form-input" id="groupProxyUrl"
+                        placeholder="http://host:port hoặc socks5://user:pass@host:port">
+                    <div class="form-hint">Tùy chọn; khi đặt, mọi email trong nhóm lấy thư qua proxy này (hỗ trợ HTTP/SOCKS5)</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Khoảng độ dài mã xác minh</label>
+                    <input type="text" class="form-input" id="groupVerificationCodeLength" placeholder="Ví dụ: 6-6 hoặc 4-8">
+                    <div class="form-hint">Chỉ áp dụng khi trích mã xác minh, định dạng min-max.</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Regex tùy chỉnh cho mã xác minh</label>
+                    <input type="text" class="form-input" id="groupVerificationCodeRegex" placeholder="Tùy chọn, ví dụ: \\b[A-Z0-9]{6}\\b">
+                    <div class="form-hint">Trong cùng nhóm, regex được ưu tiên hơn length.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideAddGroupModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="saveGroup()">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 添加账号模态框 -->
+    <div class="modal" id="addAccountModal" onclick="if(event.target === this) hideAddAccountModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Nhập tài khoản email</h3>
+                <button class="modal-close" onclick="hideAddAccountModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Chọn nhóm</label>
+                    <select class="form-select" id="importGroupSelect">
+                        <!-- 分组选项将通过 JS 动态加载 -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Loại email</label>
+                    <select class="form-select" id="accountProvider" onchange="onProviderChange(this.value)">
+                        <option value="outlook">Outlook</option>
+                    </select>
+                    <div class="form-hint">Lưu ý: QQ/NetEase/Gmail… dùng mã cấp quyền/mật khẩu ứng dụng (không phải mật khẩu đăng nhập web)</div>
+                </div>
+                <div class="form-group" id="customImapFields" style="display:none;">
+                    <label class="form-label">Cấu hình IMAP tùy chỉnh</label>
+                    <input type="text" class="form-input" id="imapHost" placeholder="imap.example.com">
+                    <div style="height: 8px;"></div>
+                    <input type="number" class="form-input" id="imapPort" placeholder="993" value="993" min="1" max="65535">
+                    <div class="form-hint">Chỉ cần điền cho IMAP tùy chỉnh; cổng thường là 993 (SSL)</div>
+                </div>
+                <!-- 重复账号处理策略（仅混合导入模式显示）-->
+                <div class="form-group" id="duplicateStrategyGroup" style="display:none;">
+                    <label class="form-label">Xử lý tài khoản trùng</label>
+                    <div class="radio-group">
+                        <label class="radio-label">
+                            <input type="radio" name="duplicateStrategy" value="skip" checked>
+                            Bỏ qua tài khoản trùng (giữ nguyên tài khoản đã có)
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="duplicateStrategy" value="overwrite">
+                            Ghi đè (cập nhật thông tin đăng nhập của tài khoản đã có bằng dữ liệu nhập)
+                        </label>
+                    </div>
+                </div>
+                <!-- 兜底 IMAP 设置（仅混合导入模式显示）-->
+                <div class="form-group" id="fallbackImapGroup" style="display:none;">
+                    <label class="form-label">Cài đặt IMAP cho tên miền lạ (tùy chọn)</label>
+                    <div style="display:flex;gap:8px;">
+                        <input type="text" class="form-input" id="fallbackImapHost"
+                               placeholder="imap.example.com" style="flex:1;">
+                        <input type="number" class="form-input" id="fallbackImapPort"
+                               placeholder="993" value="993" style="width:80px;" min="1" max="65535">
+                    </div>
+                    <div class="form-hint">Dùng máy chủ IMAP này khi không tự nhận ra tên miền email</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Thông tin tài khoản</label>
+                    <textarea class="form-textarea" id="accountInput"
+                        placeholder="email----mật khẩu----client_id----refresh_token"></textarea>
+                    <div class="form-hint" id="accountFormatHint">Định dạng: email----mật khẩu----client_id----refresh_token, hỗ trợ nhập hàng loạt (mỗi dòng một tài khoản)</div>
+                </div>
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <input type="checkbox" id="addToPoolCheckbox">
+                        <span class="form-label" style="margin: 0;">Đưa vào kho email sau khi nhập</span>
+                    </label>
+                    <div class="form-hint">Nếu chọn, tài khoản Outlook/IMAP mới nhập sẽ vào kho email với trạng thái `available` ; không chọn thì để ngoài kho.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideAddAccountModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="addAccount()">Nhập</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑账号模态框 -->
+    <div class="modal" id="editAccountModal" onclick="if(event.target === this) hideEditAccountModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Sửa tài khoản email</h3>
+                <button class="modal-close" onclick="hideEditAccountModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editAccountId">
+                <input type="hidden" id="editAccountType">
+                <div class="form-group">
+                    <label class="form-label">Địa chỉ email</label>
+                    <input type="text" class="form-input" id="editEmail" placeholder="example@outlook.com">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" id="editPasswordLabel">Mật khẩu</label>
+                    <input type="text" class="form-input" id="editPassword" placeholder="Tùy chọn, để trống là giữ nguyên">
+                </div>
+                <div class="form-group" id="editClientIdGroup">
+                    <label class="form-label">Client ID</label>
+                    <input type="text" class="form-input" id="editClientId">
+                </div>
+                <div class="form-group" id="editRefreshTokenGroup">
+                    <label class="form-label">Refresh Token</label>
+                    <textarea class="form-textarea" id="editRefreshToken" style="height: 80px;"></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Thuộc nhóm</label>
+                    <select class="form-select" id="editGroupSelect">
+                        <!-- 分组选项将通过 JS 动态加载 -->
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ghi chú</label>
+                    <textarea class="form-textarea" id="editRemark" placeholder="Tùy chọn" rows="3"></textarea>
+                    <div class="form-hint">Ghi chú lưu riêng được, không làm đổi thông tin đăng nhập hay trường khác.</div>
+                    <div class="form-hint">Thao tác này gọi API PATCH gọn, chỉ cập nhật ghi chú.</div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+                        <button class="btn btn-sm btn-secondary" type="button" onclick="focusEditRemarkField()">Sửa riêng ghi chú</button>
+                        <button class="btn btn-sm btn-primary" type="button" title="Lưu ghi chú" onclick="updateAccountRemarkOnly()">Chỉ cập nhật ghi chú</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Trạng thái</label>
+                    <select class="form-select" id="editStatus">
+                        <option value="active">Bình thường</option>
+                        <option value="inactive">Đã tắt</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" onclick="deleteCurrentAccount()" style="margin-right: auto;">Xóa</button>
+                <button class="btn btn-secondary" onclick="hideEditAccountModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="updateAccount()">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导出邮箱模态框 -->
+    <div class="modal" id="exportModal" onclick="if(event.target === this) hideExportModal()">
+        <div class="modal-content" style="width: 500px;">
+            <div class="modal-header">
+                <h3>Xuất email</h3>
+                <button class="modal-close" onclick="hideExportModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Chọn nhóm cần xuất</label>
+                    <div id="exportGroupList"
+                        style="max-height: 300px; overflow-y: auto; border: 1px solid #e5e5e5; border-radius: 6px; padding: 8px;">
+                        <!-- 分组列表将通过 JS 动态加载 -->
+                    </div>
+                    <div class="form-hint" style="margin-top: 8px;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" id="selectAllGroups" onchange="toggleSelectAllGroups()">
+                            <span>Chọn tất cả</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideExportModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="exportSelectedGroups()">Xuất</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导出密码确认模态框 -->
+    <div class="modal" id="exportVerifyModal" onclick="if(event.target === this) hideExportVerifyModal()">
+        <div class="modal-content" style="width: 400px;">
+            <div class="modal-header">
+                <h3>🔐 Xác minh bảo mật</h3>
+                <button class="modal-close" onclick="hideExportVerifyModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Nhập mật khẩu đăng nhập để xác nhận xuất dữ liệu</label>
+                    <input type="password" class="form-input" id="exportVerifyPassword" placeholder="Nhập mật khẩu đăng nhập">
+                    <div class="form-hint" style="color: #dc3545;">Tệp xuất chứa thông tin nhạy cảm (Refresh Token), hãy giữ cẩn thận</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideExportVerifyModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="confirmExportVerify()">Xác nhận xuất</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置模态框 -->
+    <!-- 设置模态框（已迁移到内嵌页面，保留空壳兼容旧调用） -->
+    <div class="modal" id="settingsModal" onclick="if(event.target === this) hideSettingsModal()">
+        <div class="modal-content" style="width: 400px;">
+            <div class="modal-header">
+                <h3>⚙️ Cài đặt hệ thống</h3>
+                <button class="modal-close" onclick="hideSettingsModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="empty-state">
+                    <span class="empty-icon">⚙️</span>
+                    <p>Cài đặt đã chuyển sang trang riêng</p>
+                    <button class="btn btn-primary" onclick="hideSettingsModal(); navigate('settings');">Đến trang cài đặt</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Token 刷新管理模态框 -->
+    <div class="modal" id="refreshModal" onclick="if(event.target === this) hideRefreshModal()">
+        <div class="modal-content" style="width: 800px; max-width: 90vw;">
+            <div class="modal-header">
+                <h3>🔄 Quản lý làm mới Token</h3>
+                <button class="modal-close" onclick="hideRefreshModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- 刷新统计 -->
+                <div
+                    style="background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%); padding: 20px; border-radius: 10px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05);">
+                    <div
+                        style="font-size: 15px; font-weight: 600; margin-bottom: 16px; color: #333; display: flex; align-items: center; gap: 8px;">
+                        <span>📊</span>
+                        <span>Thống kê làm mới</span>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;">
+                        <div
+                            style="background-color: white; padding: 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                            <div
+                                style="font-size: 12px; color: #666; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
+                                <span>🕐</span>
+                                <span>Lần làm mới toàn bộ trước</span>
+                            </div>
+                            <div style="font-size: 13px; font-weight: 600; color: #333;" id="lastRefreshTime">-</div>
+                        </div>
+                        <div
+                            style="background-color: white; padding: 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                            <div
+                                style="font-size: 12px; color: #666; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
+                                <span>📝</span>
+                                <span>Tổng số email</span>
+                            </div>
+                            <div style="font-size: 18px; font-weight: 700; color: #333;" id="totalRefreshCount">0</div>
+                        </div>
+                        <div
+                            style="background-color: white; padding: 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                            <div
+                                style="font-size: 12px; color: #666; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
+                                <span>✅</span>
+                                <span>Email thành công</span>
+                            </div>
+                            <div style="font-size: 18px; font-weight: 700; color: #28a745;" id="successRefreshCount">0
+                            </div>
+                        </div>
+                        <div
+                            style="background-color: white; padding: 14px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);">
+                            <div
+                                style="font-size: 12px; color: #666; margin-bottom: 6px; display: flex; align-items: center; gap: 4px;">
+                                <span>❌</span>
+                                <span>Email thất bại</span>
+                            </div>
+                            <div style="font-size: 18px; font-weight: 700; color: #dc3545;" id="failedRefreshCount">0
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 操作按钮 -->
+                <div
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 16px;">
+                    <button class="btn btn-primary" onclick="refreshAllAccounts()" id="refreshAllBtn">
+                        🔄 Làm mới toàn bộ
+                    </button>
+                    <button class="btn btn-warning" onclick="retryFailedAccounts()" id="retryFailedBtn">
+                        🔁 Thử lại mục lỗi
+                    </button>
+                    <button class="btn btn-secondary" onclick="loadFailedLogs()">
+                        ❌ Email thất bại
+                    </button>
+                    <button class="btn btn-secondary" onclick="loadRefreshLogs()">
+                        📋 Lịch sử làm mới
+                    </button>
+                    <button class="btn btn-secondary" onclick="loadInvalidTokenGovernanceCandidates({keepVisibleWhenEmpty: true, silentWhenEmpty: false})">
+                        🔍 Xử lý Token hỏng
+                    </button>
+                </div>
+
+                <!-- 刷新进度 -->
+                <div id="refreshProgress"
+                    style="display: none; background-color: #e3f2fd; padding: 16px; border-radius: 6px; margin-bottom: 16px; border-left: 4px solid #2196f3;">
+                    <div style="font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #1976d2;">Đang làm mới...</div>
+                    <div style="font-size: 13px; line-height: 1.8;" id="refreshProgressText">Vui lòng chờ</div>
+                </div>
+
+                <!-- 失败邮箱列表 -->
+                <div id="failedListContainer" style="display: none;">
+                    <div
+                        style="font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
+                        <span>Email đang ở trạng thái thất bại</span>
+                        <button class="btn btn-sm btn-secondary" onclick="hideFailedList()">Ẩn</button>
+                    </div>
+                    <div id="failedList"
+                        style="max-height: 300px; overflow-y: auto; border: 1px solid #e5e5e5; border-radius: 6px;">
+                        <!-- 失败列表将通过 JS 动态加载 -->
+                    </div>
+                </div>
+
+                <!-- 刷新历史 -->
+                <div id="refreshLogsContainer" style="display: none;">
+                    <div
+                        style="font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 6px;">
+                        <span style="display: flex; align-items: center; gap: 6px;">
+                            <span>📋</span>
+                            <span>Lịch sử làm mới toàn bộ</span>
+                        </span>
+                        <button class="btn btn-sm btn-secondary" onclick="hideRefreshLogs()">Ẩn</button>
+                    </div>
+                    <div id="refreshLogsList"
+                        style="max-height: 400px; overflow-y: auto; border: 1px solid #e5e5e5; border-radius: 6px; background-color: white;">
+                        <!-- 刷新历史将通过 JS 动态加载 -->
+                    </div>
+                </div>
+
+                <!-- 失效 Token 治理面板 -->
+                <div id="invalidTokenGovernanceContainer" style="display: none;">
+                    <!-- 检测摘要 -->
+                    <div id="invalidTokenSummary"
+                        style="display: none; background-color: #fff3cd; padding: 14px; border-radius: 6px; margin-bottom: 14px; border-left: 4px solid #f59e0b;">
+                        <div style="font-size: 14px; font-weight: 600; color: #92400e; margin-bottom: 8px;">
+                            <span>⚠️</span>
+                            <span id="invalidTokenSummaryText"></span>
+                        </div>
+                        <div style="font-size: 12px; color: #92400e; margin-bottom: 10px;">
+                            Phát hiện lỗi nghi do Token hỏng (invalid_grant / AADSTS70000). Nên chuyển các tài khoản này sang “Tắt” trước để tránh dùng tiếp.
+                        </div>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                            <button class="btn btn-sm btn-primary" onclick="batchSetInvalidTokenInactive()">
+                                Tắt hàng loạt
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="batchDeleteInvalidTokenCandidates()">
+                                Xóa hàng loạt
+                            </button>
+                            <button class="btn btn-sm btn-secondary" onclick="hideInvalidTokenGovernance()">
+                                Bỏ qua
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 候选列表 -->
+                    <div id="invalidTokenCandidateListWrap"
+                        style="display: none; border: 1px solid #e5e5e5; border-radius: 6px; overflow: hidden;">
+                        <div
+                            style="background-color: #f8f9fa; padding: 10px 12px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center;">
+                            <span>Tài khoản nghi hỏng Token</span>
+                            <span id="invalidTokenCandidateCount" style="color: #666; font-weight: 500;">0 mục</span>
+                        </div>
+                        <div id="invalidTokenCandidateList"
+                            style="max-height: 300px; overflow-y: auto; background-color: white;">
+                            <!-- 候选列表通过 JS 动态加载 -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideRefreshModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 标签管理模态框 -->
+    <div class="modal" id="tagManagementModal" onclick="if(event.target === this) hideTagManagementModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>🏷️ Quản lý nhãn</h3>
+                <button class="modal-close" onclick="hideTagManagementModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Tạo nhãn</label>
+                    <div style="display: flex; gap: 8px;">
+                        <input type="text" class="form-input" id="newTagName" placeholder="Tên nhãn" style="flex: 1;">
+                        <input type="color" class="form-control form-control-color" id="newTagColor" value="#563d7c"
+                            title="Chọn màu" style="width: 50px; padding: 0;">
+                        <button class="btn btn-primary" onclick="createTag()">Thêm</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Nhãn đã có</label>
+                    <div id="tagList"
+                        style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto;">
+                        <!-- 标签列表动态加载 -->
+                        <div style="text-align: center; color: #999; padding: 20px;">Đang tải...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量打标模态框 -->
+    <div class="modal" id="batchTagModal" onclick="if(event.target === this) hideBatchTagModal()">
+        <div class="modal-content" style="width: 400px;">
+            <div class="modal-header">
+                <h3 id="batchTagTitle">Gắn nhãn hàng loạt</h3>
+                <button class="modal-close" onclick="hideBatchTagModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Chọn nhãn</label>
+                    <select class="form-select" id="batchTagSelect">
+                        <option value="">Hãy chọn nhãn...</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideBatchTagModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="confirmBatchTag()">Đồng ý</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 批量移动分组模态框 -->
+    <div class="modal" id="batchMoveGroupModal" onclick="if(event.target === this) hideBatchMoveGroupModal()">
+        <div class="modal-content" style="width: 400px;">
+            <div class="modal-header">
+                <h3>Chuyển vào nhóm</h3>
+                <button class="modal-close" onclick="hideBatchMoveGroupModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">Chọn nhóm đích</label>
+                    <select class="form-select" id="batchMoveGroupSelect">
+                        <option value="">Hãy chọn nhóm...</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideBatchMoveGroupModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="confirmBatchMoveGroup()">Xác nhận chuyển</button>
+            </div>
+        </div>
+    </div>
+    <!-- Error 详情模态框 -->
+    <div class="modal" id="errorDetailModal" onclick="if(event.target === this) hideErrorDetailModal()">
+        <div class="modal-content" style="width: 700px; max-width: 90vw;">
+            <div class="modal-header" style="background-color: #fef0f0; border-bottom-color: #dc3545;">
+                <h3 style="color: #dc3545;">❌ Chi tiết lỗi</h3>
+                <button class="modal-close" onclick="hideErrorDetailModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding-top: 16px;">
+                <div style="font-size: 14px; color: #dc3545; font-weight: 600; margin-bottom: 8px;">Thông báo lỗi (dễ hiểu)</div>
+                <div class="error-message-box" id="errorModalUserMessage"
+                    style="background-color: #fff0f0; border: 1px solid #dc3545; color: #333; font-weight: 500;"></div>
+
+                <div style="margin-top: 20px;">
+                    <div style="font-size: 14px; color: #333; font-weight: 600; margin-bottom: 8px;">
+                        Chi tiết kỹ thuật
+                        <button class="btn btn-sm btn-secondary" id="toggleTraceBtn" onclick="toggleStackTrace()"
+                            style="margin-left: 10px;">
+                            Hiện stack/chi tiết
+                        </button>
+                        <button class="btn btn-sm btn-secondary" onclick="copyErrorDetails()" style="margin-left: 8px;">
+                            📋 Sao chép tất cả
+                        </button>
+                    </div>
+
+                    <div class="error-message-box" id="errorModalDetailsContainer"
+                        style="height: 150px; display: none; padding: 0;">
+                        <pre id="errorModalDetails"
+                            style="margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-all; font-size: 12px; color: #666;"></pre>
+                    </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                    <div style="font-size: 14px; color: #333; font-weight: 600; margin-bottom: 8px;">Mã lỗi/loại lỗi</div>
+                    <div style="display: flex; gap: 16px; font-size: 13px; color: #666;">
+                        <div><strong>Code:</strong> <span id="errorModalCode"></span></div>
+                        <div><strong>Type:</strong> <span id="errorModalType"></span></div>
+                        <div><strong>Status:</strong> <span id="errorModalStatus"></span></div>
+                        <div><strong>Trace ID:</strong> <span id="errorModalTraceId"></span></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideErrorDetailModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 邮件获取失败详情模态框 -->
+    <div class="modal" id="emailFetchErrorModal" onclick="if(event.target === this) hideEmailFetchErrorModal()">
+        <div class="modal-content" style="width: 700px; max-width: 90vw;">
+            <div class="modal-header" style="background-color: #fef0f0; border-bottom-color: #dc3545;">
+                <h3 style="color: #dc3545;">❌ Lấy thư thất bại</h3>
+                <button class="modal-close" onclick="hideEmailFetchErrorModal()">&times;</button>
+            </div>
+            <div class="modal-body" style="padding-top: 16px;">
+                <div style="color: #666; margin-bottom: 16px;">Mọi cách lấy thư đều thất bại, nguyên nhân của từng cách: </div>
+                <div id="emailFetchErrorContent"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideEmailFetchErrorModal()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 刷新失败提示模态框 -->
+    <div class="modal" id="refreshErrorModal" onclick="if(event.target === this) hideRefreshErrorModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>⚠️ Làm mới thất bại</h3>
+                <button class="modal-close" onclick="hideRefreshErrorModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="error-card">
+                    <div class="error-card-title" id="refreshErrorEmail"></div>
+                    <div class="error-message-box" id="refreshErrorMessage"></div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">💡 Gợi ý khắc phục</label>
+                    <ul class="solution-list" id="refreshErrorSuggestions">
+                        <li>Kiểm tra thông tin tài khoản: <strong>Client ID</strong> và <strong>Refresh Token</strong> đã điền đúng và không thừa khoảng trắng chưa.</li>
+                        <li>Thử dùng chức năng"Lấy Refresh Token"để tạo lại Token mới cho tài khoản này.</li>
+                        <li>Kiểm tra tài khoản có bị vô hiệu hóa hoặc thu hồi quyền trong trung tâm quản trị Microsoft 365 không.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideRefreshErrorModal()">Đóng</button>
+                <button class="btn btn-primary" id="editAccountFromErrorBtn">Sửa tài khoản</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 恢复默认布局确认模态框（可调整布局系统：F3） -->
+    <div class="modal" id="resetLayoutModal" onclick="if(event.target === this) hideResetLayoutModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Khôi phục bố cục mặc định</h3>
+                <button class="modal-close" onclick="hideResetLayoutModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Khôi phục về bố cục mặc định?</p>
+                <p class="text-muted">Độ rộng khung và trạng thái thu gọn hiện tại sẽ được đặt lại.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="hideResetLayoutModal()">Hủy</button>
+                <button class="btn btn-primary" onclick="confirmResetLayout()">Đồng ý</button>
+            </div>
+        </div>
+    </div>
+
+<!-- 全屏查看邮件模态框 -->
+    <div id="fullscreenEmailModal" class="fullscreen-email-modal" onclick="closeFullscreenEmailOnBackdrop(event)">
+        <div class="fullscreen-email-header">
+            <div class="fullscreen-email-title" id="fullscreenEmailTitle">Chi tiết thư</div>
+            <button class="fullscreen-close-btn" onclick="closeFullscreenEmail()">×</button>
+        </div>
+        <div class="fullscreen-email-content" id="fullscreenEmailContent">
+            <!-- 邮件内容将在这里显示 -->
+        </div>
+    </div>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Công cụ lấy Token - OutlookEmailPlus</title>
+    <link rel="icon" type="image/png" href="/img/ico.png">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v={{ APP_VERSION }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/token_tool.css') }}?v={{ APP_VERSION }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+</head>
+<body class="token-tool-body">
+    <main class="token-tool-shell">
+        <header class="token-tool-header">
+            <div>
+                <h1>🔑 Công cụ OAuth Token</h1>
+                <p>Lấy Token qua Microsoft OAuth và ghi vào tài khoản. Hỗ trợ tài khoản Microsoft cá nhân (Public Client, IMAP / Graph).</p>
+            </div>
+            <button type="button" class="btn-inline ghost" onclick="window.close()">Đóng</button>
+        </header>
+
+        <details id="guide-card" class="token-card token-details" open>
+            <summary class="token-card-title">📘 Hướng dẫn nhanh đăng ký ứng dụng Azure</summary>
+            <div class="guide-body">
+                <p class="token-field-hint" style="margin-bottom:12px;">Nếu dùng lần đầu, hãy đăng ký một ứng dụng trên Azure Portal, lấy Client ID rồi điền cấu hình bên dưới.</p>
+
+                <div class="guide-step">
+                    <div class="guide-step-num">①</div>
+                    <div class="guide-step-content">
+                        <strong>Đăng ký ứng dụng</strong>
+                        <p>
+                            Vào
+                            <a href="https://portal.azure.com/#blade/Microsoft_AAD_RegisteredApps/ApplicationsListBlade" target="_blank" rel="noopener">Azure Portal → App registrations</a>, bấm “New registration”.
+                        </p>
+                        <ul>
+                            <li>Name: đặt tùy ý (ví dụ "OutlookEmailPlus")</li>
+                            <li>Supported account types: chọn “<strong>Accounts in any organizational directory and personal Microsoft accounts</strong>” (mọi thư mục + tài khoản cá nhân)</li>
+                            <li>⚠️ Không chọn “Personal Microsoft accounts only”, nếu không sẽ gặp lỗi AADSTS9002331</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="guide-step">
+                    <div class="guide-step-num">②</div>
+                    <div class="guide-step-content">
+                        <strong>Bật luồng public client</strong>
+                        <p>Vào ứng dụng → “Authentication” → mục “Advanced settings” cuối trang → đặt “Allow public client flows” thành “Yes”.</p>
+                        <p class="token-field-hint" style="margin-top:4px;">⚠️ Bước này dễ bị bỏ sót nhất! Thiếu nó sẽ gây lỗi <code>unauthorized_client</code> <code>unauthorized_client</code> .</p>
+                    </div>
+                </div>
+
+                <div class="guide-step">
+                    <div class="guide-step-num">③</div>
+                    <div class="guide-step-content">
+                        <strong>Cấu hình quyền API</strong>
+                        <p>Vào ứng dụng → “API permissions” → “Add a permission” → chọn “Microsoft Graph” → “Delegated permissions”, thêm các quyền sau:</p>
+                        <ul>
+                            <li><code>offline_access</code> (bắt buộc, để lấy refresh_token)</li>
+                            <li><code>Mail.Read</code> (đọc thư)</li>
+                            <li><code>User.Read</code> (đọc thông tin người dùng)</li>
+                        </ul>
+                        <p class="token-field-hint">💡 Nên dùng giao thức Graph (luồng đọc thư mặc định của hệ thống), chỉ cần chọn mẫu “Thư Graph”.</p>
+                    </div>
+                </div>
+
+                <div class="guide-step">
+                    <div class="guide-step-num">④</div>
+                    <div class="guide-step-content">
+                        <strong>Cấu hình Redirect URI</strong>
+                        <p>Ở trang “Authentication”, thêm một Redirect URI cho nền tảng “Web” và điền địa chỉ callback hiển thị ở công cụ này.</p>
+                        <ul>
+                            <li>Triển khai cục bộ: <code>http://localhost:5001/token-tool/callback</code>(số cổng chỉnh theo thực tế)</li>
+                            <li>Triển khai Docker/từ xa: có thể điền <code>http://localhost</code> <code>http://localhost</code>, sau khi cấp quyền hãy tự sao chép URL trên thanh địa chỉ và dán lại vào công cụ này</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="guide-step">
+                    <div class="guide-step-num">⑤</div>
+                    <div class="guide-step-content">
+                        <strong>Lấy Client ID</strong>
+                        <p>Quay lại trang “Overview” của ứng dụng, sao chép “Application (client) ID” và dán vào ô Client ID của phần cấu hình OAuth bên dưới.</p>
+                    </div>
+                </div>
+
+                <div class="guide-links">
+                    <span>📖 Hướng dẫn chi tiết:</span>
+                    <!-- 教程链接占位区 — 在此添加教程链接，格式：<a href="URL" target="_blank" rel="noopener">标题</a> -->
+                    <a href="https://real-caption-6d1.notion.site/OutlooKMailplus-token-344463aed7e680099380dc324ecdf1c9?source=copy_link" target="_blank" rel="noopener">Hướng dẫn Token OutlookMailPlus</a>
+                </div>
+            </div>
+        </details>
+
+        <div id="statusMessage" class="token-status hidden" role="alert"></div>
+
+        <section class="token-card">
+            <div class="token-card-title">① Cấu hình OAuth</div>
+            <div class="token-form-grid">
+                <label class="token-field">
+                    <span>Client ID</span>
+                    <input id="clientId" type="text" class="form-input" placeholder="Hãy nhập Client ID của ứng dụng Azure">
+                </label>
+                <label class="token-field">
+                    <span>Redirect URI</span>
+                    <input id="redirectUri" type="text" class="form-input" placeholder="https://example.com/token-tool/callback">
+                </label>
+                <div class="token-field token-field-full">
+                    <span>Scope</span>
+                    <div class="scope-editor">
+                        <div id="scopeChips" class="scope-chip-list"></div>
+                        <div class="scope-entry-row">
+                            <input id="scopeEntry" type="text" class="form-input" placeholder="Nhập scope, ngăn cách bằng dấu cách / phẩy / chấm phẩy">
+                            <button type="button" class="btn-inline" onclick="addScopeFromInput()">Thêm</button>
+                        </div>
+                        <div class="scope-presets">
+                            <button type="button" class="btn-inline ghost" onclick="setScopePreset('graph')">Thư Graph</button>
+                            <button type="button" class="btn-inline ghost" onclick="setScopePreset('imap')">IMAP</button>
+                        </div>
+                        <small class="token-field-hint">Nên ưu tiên mẫu Thư Graph (luồng đọc thư mặc định của hệ thống); nếu cần giao thức IMAP hãy chuyển sang mẫu IMAP.</small>
+                        <input id="scopeValue" type="hidden" value="">
+                    </div>
+                </div>
+            </div>
+            <div class="token-action-row">
+                <label class="checkbox-inline">
+                    <input id="promptConsent" type="checkbox">
+                    <span>Buộc Consent</span>
+                </label>
+                <div class="token-button-row">
+                    <button type="button" class="btn-inline" onclick="saveConfig()">Lưu cấu hình</button>
+                    <button type="button" class="btn-inline primary" onclick="startOAuth()">Lấy liên kết cấp quyền</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="authorize-link-panel" class="token-card hidden">
+            <div class="token-card-title">② Liên kết cấp quyền</div>
+            <div class="token-field token-field-full">
+                <span>Hãy mở liên kết sau trong trình duyệt để cấp quyền</span>
+                <div class="authorize-link-row">
+                    <input id="authorizeUrl" type="text" class="form-input authorize-link-input" readonly>
+                    <button type="button" class="btn-inline" onclick="copyAuthorizeLink()">Sao chép liên kết</button>
+                    <button type="button" class="btn-inline" onclick="openAuthorizeLink()">Mở liên kết</button>
+                </div>
+                <small class="token-field-hint">Cấp quyền xong, trình duyệt sẽ chuyển đến địa chỉ callback. Hãy sao chép toàn bộ URL trên thanh địa chỉ và dán vào mục “Đổi Token” bên dưới.</small>
+            </div>
+        </section>
+
+        <details id="manual-exchange" class="token-card token-details">
+            <summary>③ Đổi Token</summary>
+            <div class="token-details-body">
+                <label class="token-field token-field-full">
+                    <span>URL callback</span>
+                    <textarea id="callbackUrl" class="form-input token-textarea" placeholder="Dán toàn bộ địa chỉ callback, ví dụ http://localhost:5000/token-tool/callback?code=...&state=..."></textarea>
+                </label>
+                <div class="token-button-row">
+                    <button type="button" class="btn-inline primary" onclick="exchangeToken()">Đổi Token</button>
+                </div>
+            </div>
+        </details>
+
+        <section id="result-panel" class="token-card hidden">
+            <div class="token-card-title">④ Kết quả</div>
+            <div id="resultSuccessBanner" class="token-success-banner hidden">✅ Lấy Token thành công</div>
+            <div class="result-grid">
+                <div class="result-item result-item-full">
+                    <label>Refresh Token</label>
+                    <textarea id="refreshTokenResult" class="form-input token-textarea" readonly></textarea>
+                    <button type="button" class="btn-inline" onclick="copyResultField('refreshTokenResult')">Sao chép</button>
+                </div>
+                <div class="result-item result-item-full">
+                    <label>Access Token</label>
+                    <textarea id="accessTokenResult" class="form-input token-textarea" readonly></textarea>
+                    <button type="button" class="btn-inline" onclick="copyResultField('accessTokenResult')">Sao chép</button>
+                </div>
+                <div class="result-item">
+                    <label>Client ID</label>
+                    <input id="clientIdResult" class="form-input" type="text" readonly>
+                    <button type="button" class="btn-inline" onclick="copyResultField('clientIdResult')">Sao chép</button>
+                </div>
+                <div class="result-item">
+                    <label>Redirect URI</label>
+                    <input id="redirectUriResult" class="form-input" type="text" readonly>
+                    <button type="button" class="btn-inline" onclick="copyResultField('redirectUriResult')">Sao chép</button>
+                </div>
+                <div class="result-item">
+                    <label>Requested Scope</label>
+                    <textarea id="requestedScopeResult" class="form-input token-textarea token-textarea-small" readonly></textarea>
+                </div>
+                <div class="result-item">
+                    <label>Granted Scope</label>
+                    <textarea id="grantedScopeResult" class="form-input token-textarea token-textarea-small" readonly></textarea>
+                </div>
+                <div class="result-item">
+                    <label>Audience</label>
+                    <input id="audienceResult" class="form-input" type="text" readonly>
+                </div>
+                <div class="result-item">
+                    <label>Scope Claim</label>
+                    <input id="scopeClaimResult" class="form-input" type="text" readonly>
+                </div>
+                <div class="result-item">
+                    <label>Roles Claim</label>
+                    <input id="rolesClaimResult" class="form-input" type="text" readonly>
+                </div>
+                <div class="result-item">
+                    <label>Expires In</label>
+                    <input id="expiresInResult" class="form-input" type="text" readonly>
+                </div>
+            </div>
+            <div class="token-button-row">
+                <button type="button" class="btn-inline" onclick="copyAllResults()">Sao chép tất cả</button>
+                <button type="button" class="btn-inline primary" onclick="openSaveDialog()">Ghi vào tài khoản</button>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="save-dialog" class="token-dialog">
+        <div class="token-dialog-header">
+            <h2>Ghi vào tài khoản</h2>
+            <button type="button" class="btn-inline ghost" onclick="closeSaveDialog()">Đóng</button>
+        </div>
+        <div class="token-dialog-body">
+            <div id="saveDialogStatus" class="token-status token-dialog-status hidden"></div>
+            <label class="dialog-mode">
+                <input type="radio" name="saveMode" value="update" checked onchange="toggleSaveMode()">
+                <span>Cập nhật tài khoản có sẵn</span>
+            </label>
+            <div id="updateModeSection" class="dialog-section">
+                <label class="token-field token-field-full">
+                    <span>Chọn tài khoản</span>
+                    <select id="accountSelect" class="form-input"></select>
+                </label>
+            </div>
+
+            <label class="dialog-mode">
+                <input type="radio" name="saveMode" value="create" onchange="toggleSaveMode()">
+                <span>Tạo tài khoản mới</span>
+            </label>
+            <div id="createModeSection" class="dialog-section hidden">
+                <label class="token-field token-field-full">
+                    <span>Địa chỉ email</span>
+                    <input id="newAccountEmail" type="email" class="form-input" placeholder="user@outlook.com">
+                </label>
+            </div>
+        </div>
+        <div class="token-dialog-footer">
+            <button type="button" class="btn-inline" onclick="closeSaveDialog()">Hủy</button>
+            <button type="button" class="btn-inline primary" onclick="confirmSaveToAccount()">Xác nhận ghi</button>
+        </div>
+    </dialog>
+
+    <script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ APP_VERSION }}"></script>
+    <script src="{{ url_for('static', filename='js/features/token_tool.js') }}?v={{ APP_VERSION }}"></script>
+</body>
+</html>

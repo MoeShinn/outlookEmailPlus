@@ -1,0 +1,1113 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý thư Outlook</title>
+    <link rel="icon" type="image/png" href="/img/ico.png">
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}?v={{ APP_VERSION }}-resp">
+</head>
+
+<body>
+    <!-- 版本更新提示横幅（默认隐藏） -->
+    <div id="versionUpdateBanner" class="version-update-banner d-none">
+        <span id="versionUpdateMsg"></span>
+        <button id="btnTriggerUpdate" class="btn btn-sm btn-warning ms-3" onclick="triggerUpdate()">Cập nhật ngay</button>
+        <button class="btn btn-sm btn-link ms-1" onclick="dismissVersionBanner()">Bỏ qua</button>
+    </div>
+    <div id="app">
+        <!-- ===== Sidebar ===== -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-logo">
+                <div class="logo-mark">📬</div>
+                <div>
+                    <span>Thư Outlook</span>
+                    <small>v{{ APP_VERSION }}</small>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">Tổng quan</div>
+                <button class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+                    <span class="nav-icon">🏠</span><span>Tổng quan dữ liệu</span>
+                </button>
+
+                <div class="nav-section">Quản lý hộp thư</div>
+                <button class="nav-item" data-page="mailbox" onclick="navigate('mailbox')">
+                    <span class="nav-icon">📬</span><span>Quản lý tài khoản</span>
+                </button>
+                <button class="nav-item" data-page="pool-admin" onclick="navigate('pool-admin')">
+                    <span class="nav-icon">🎱</span><span>Quản lý kho email</span>
+                </button>
+                <button class="nav-item" data-page="temp-emails" onclick="navigate('temp-emails')">
+                    <span class="nav-icon">⚡</span><span>Email tạm</span>
+                </button>
+
+                <div class="nav-section">Token</div>
+                {% if OAUTH_TOOL_ENABLED %}
+                <button class="nav-item" onclick="window.open('/token-tool', 'token-tool', 'width=720,height=860,scrollbars=yes')" title="Công cụ OAuth Token">
+                    <span class="nav-icon">🔑</span><span>Công cụ Token</span>
+                </button>
+                {% endif %}
+                <button class="nav-item" data-page="refresh-log" onclick="navigate('refresh-log')">
+                    <span class="nav-icon">🔄</span><span>Nhật ký làm mới</span>
+                </button>
+
+                <div class="nav-section">Hệ thống</div>
+                <button class="nav-item" data-page="settings" onclick="navigate('settings')">
+                    <span class="nav-icon">⚙️</span><span>Cài đặt hệ thống</span>
+                </button>
+                <button class="nav-item" data-page="audit" onclick="navigate('audit')">
+                    <span class="nav-icon">📋</span><span>Nhật ký kiểm tra</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="user-chip">
+                    <div class="user-avatar">QT</div>
+                    <div class="user-chip-info">
+                        <div class="user-chip-name">Quản trị viên</div>
+                        <div class="user-chip-role">Quản trị Outlook</div>
+                    </div>
+                </div>
+                <a href="https://github.com/ZeroPointSix/outlookEmailPlus" target="_blank" class="btn-github" title="Mở kho mã GitHub">
+                    <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+                    </svg>
+                    <span>GitHub</span>
+                </a>
+                <button class="btn-theme" id="themeToggleBtn" onclick="toggleTheme()">☀ Giao diện sáng</button>
+                <button class="btn-logout" onclick="logout()">Đăng xuất</button>
+            </div>
+        </aside>
+
+        <!-- Mobile sidebar backdrop -->
+        <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="closeSidebar()"></div>
+
+        <!-- ===== Content ===== -->
+        <div class="content">
+            <!-- Topbar -->
+            <header class="topbar" id="topbar">
+                <div class="topbar-left">
+                    <button class="hamburger-btn" onclick="toggleSidebar()">☰</button>
+                    <div>
+                        <div class="topbar-title" id="topbarTitle">Tổng quan dữ liệu</div>
+                        <div class="topbar-subtitle" id="topbarSubtitle">Bảng số liệu vận hành</div>
+                    </div>
+                </div>
+                <div id="topbar-actions"></div>
+            </header>
+
+            <!-- Refresh progress bar (hidden by default) -->
+            <div class="refresh-progress-bar" id="refreshProgressBar" style="display:none;">
+                <span>🔄</span>
+                <span class="progress-text" id="refreshProgressText">Đang làm mới Token…</span>
+                <div class="progress-track">
+                    <div class="progress-fill" id="refreshProgressFill" style="width:0%"></div>
+                </div>
+                <span class="progress-text" id="refreshProgressCount">0 / 0</span>
+                <button class="btn btn-sm btn-ghost" onclick="stopRefresh()">Dừng</button>
+            </div>
+
+            <!-- ===== Page: Dashboard ===== -->
+            <div class="page" id="page-dashboard">
+                <div style="display:none;">
+                    <div id="statTotalAccounts"></div>
+                    <div id="statValidTokens"></div>
+                    <div id="statExpiredTokens"></div>
+                    <div id="statTempEmails"></div>
+                    <ul id="dashboardGroupList"></ul>
+                </div>
+                <div class="overview-tab-shell ov-apple-shell">
+                    <div class="ov-page-header">
+                        <div class="ov-page-heading">
+                            <div class="ov-page-eyebrow" id="ov-page-eyebrow">Bảng tổng quan kiểu kính mờ</div>
+                            <div class="ov-page-title-row">
+                                <div class="ov-page-title" id="ov-page-title">📊 Tổng quan dữ liệu</div>
+                                <span class="ov-page-badge" id="ov-page-badge">Giao diện thẻ tinh gọn</span>
+                            </div>
+                            <div class="ov-page-subtitle" id="ov-page-subtitle">Một bảng chung cho tài khoản, mã xác minh, API bên ngoài, kho email và hoạt động hệ thống</div>
+                        </div>
+                        <div class="ov-page-actions">
+                            <span class="ov-refresh-hint"><span id="ov-refresh-label">Làm mới gần nhất: </span><strong id="ov-last-refresh">--</strong></span>
+                            <button class="btn btn-sm btn-ghost ov-refresh-btn" id="ov-refresh-btn">⟳ Làm mới</button>
+                        </div>
+                    </div>
+
+                    <div class="settings-tab-nav ov-tab-nav">
+                        <button class="settings-tab ov-tab active" data-tab="summary">📊 <span class="ov-tab-label">Tổng quát</span></button>
+                        <button class="settings-tab ov-tab" data-tab="verification">🔑 <span class="ov-tab-label">Trích mã xác minh</span></button>
+                        <button class="settings-tab ov-tab" data-tab="external-api">🌐 <span class="ov-tab-label">API bên ngoài</span></button>
+                        <button class="settings-tab ov-tab" data-tab="pool">🎱 <span class="ov-tab-label">Kho email</span></button>
+                        <button class="settings-tab ov-tab" data-tab="activity">📋 <span class="ov-tab-label">Hoạt động hệ thống</span></button>
+                    </div>
+
+                    <div class="settings-tab-pane ov-tab-pane active" data-tab="summary">
+                        <div id="ov-summary-body" class="ov-pane-body">
+                            <div class="ov-empty">Đang tải…</div>
+                        </div>
+                    </div>
+                    <div class="settings-tab-pane ov-tab-pane" data-tab="verification">
+                        <div id="ov-verification-body" class="ov-pane-body">
+                            <div class="ov-empty">Bấm để tải</div>
+                        </div>
+                    </div>
+                    <div class="settings-tab-pane ov-tab-pane" data-tab="external-api">
+                        <div id="ov-external-api-body" class="ov-pane-body">
+                            <div class="ov-empty">Bấm để tải</div>
+                        </div>
+                    </div>
+                    <div class="settings-tab-pane ov-tab-pane" data-tab="pool">
+                        <div id="ov-pool-body" class="ov-pane-body">
+                            <div class="ov-empty">Bấm để tải</div>
+                        </div>
+                    </div>
+                    <div class="settings-tab-pane ov-tab-pane" data-tab="activity">
+                        <div id="ov-activity-body" class="ov-pane-body">
+                            <div class="ov-empty">Bấm để tải</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Page: Mailbox (3-column) ===== -->
+            <div class="page page-hidden page-no-padding page-workspace" id="page-mailbox">
+                <template id="mailboxViewModeSwitcherTemplate">
+                    <div id="mailboxViewModeSwitcher" class="mailbox-view-switcher mode-switch">
+                        <button class="mode-pill active" id="mailboxStandardModeBtn" onclick="switchMailboxViewMode('standard')">Chế độ chuẩn</button>
+                        <button class="mode-pill" id="mailboxCompactModeBtn" onclick="switchMailboxViewMode('compact')">Chế độ gọn</button>
+                    </div>
+                </template>
+
+                <div class="workspace workspace-mailbox" id="mailboxStandardLayout" data-workspace="mailbox">
+                    <!-- Groups Column -->
+                    <div class="workspace-panel groups-column" id="groupPanel">
+                        <div class="column-header">
+                            <span class="column-title">Nhóm</span>
+                            <button class="btn-icon" onclick="showAddGroupModal()" title="Thêm nhóm">+</button>
+                        </div>
+                        <div class="column-search">
+                            <input type="text" id="groupSearchInput" placeholder="Tìm nhóm…" oninput="filterGroups(this.value)">
+                        </div>
+                        <div class="column-body" id="groupList">
+                            <div class="loading-overlay"><span class="spinner"></span> Đang tải…</div>
+                        </div>
+                    </div>
+
+                    <!-- Resize Handle 1 -->
+                    <div class="workspace-resizer" id="resizeHandle1" data-left="groupPanel" data-right="accountPanel" data-resize-role="groups-to-accounts"></div>
+
+                    <!-- Accounts Column -->
+                    <div class="workspace-panel accounts-column" id="accountPanel">
+                        <div class="column-header">
+                            <span class="column-title">
+                                <button class="btn-icon btn-toggle-groups" id="btnToggleGroups" onclick="toggleGroupsColumn()" title="Mở rộng nhóm">
+                                    ☰
+                                </button>
+                                <span class="group-color-dot" id="currentGroupColor" style="background-color:#666;"></span>
+                                <span id="currentGroupName">Chọn nhóm</span>
+                            </span>
+                            <div style="display:flex;gap:4px;align-items:center;">
+                                <button class="btn-icon" onclick="showTagManagementModal()" title="Quản lý nhãn">🏷️</button>
+                                <button class="btn-icon" onclick="showAddAccountModal()" title="Nhập tài khoản">+</button>
+                            </div>
+                        </div>
+                        <div class="column-search">
+                            <input type="text" id="globalSearch" placeholder="Tìm địa chỉ email…" autocomplete="off">
+                        </div>
+                        <div style="padding:6px 12px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;gap:8px;font-size:0.78rem;flex-shrink:0;">
+                            <label style="color:var(--text-muted);font-weight:500;">Sắp xếp: </label>
+                            <button class="btn btn-sm sort-btn active" data-sort="refresh_time" onclick="sortAccounts('refresh_time')">🕐 Thời gian làm mới</button>
+                            <button class="btn btn-sm sort-btn" data-sort="email" onclick="sortAccounts('email')">📧 Tên email</button>
+                            <div style="margin-left:auto;display:flex;align-items:center;gap:4px;">
+                                <input type="checkbox" id="selectAllCheckbox" onclick="toggleSelectAll()" style="cursor:pointer;">
+                                <label for="selectAllCheckbox" style="font-size:0.72rem;color:var(--text-muted);cursor:pointer;">Chọn tất cả</label>
+                            </div>
+                        </div>
+                        <div id="tagFilterContainer" style="padding:6px 12px;border-bottom:1px solid var(--border-light);display:none;flex-wrap:wrap;gap:6px;"></div>
+                        <div class="column-body" id="accountList">
+                            <div class="empty-state">
+                                <span class="empty-icon">📁</span>
+                                <p>Hãy chọn một nhóm ở bên trái</p>
+                            </div>
+                        </div>
+                        <div id="batchActionBar" class="batch-action-bar" style="display:none;">
+                            <span id="selectedCount" style="font-size:0.78rem;color:var(--text-muted);">Đã chọn 0 mục</span>
+                            <div style="flex:1;"></div>
+                            <button class="btn btn-sm btn-ghost" onclick="showBatchTagModal('add')">Gắn nhãn</button>
+                            <button class="btn btn-sm btn-ghost" onclick="showBatchTagModal('remove')">Gỡ nhãn</button>
+                            <button class="btn btn-sm btn-ghost" onclick="showBatchMoveGroupModal()">Chuyển nhóm</button>
+                            <button class="btn btn-sm btn-ghost" onclick="showBatchFetchConfirm()">Tải thư hàng loạt</button>
+                            <button class="btn btn-sm btn-ghost" onclick="batchNotificationToggle(true)">Bật thông báo</button>
+                            <button class="btn btn-sm btn-ghost" onclick="batchNotificationToggle(false)">Tắt thông báo</button>
+                            <button class="btn btn-sm btn-primary" onclick="showBatchRefreshConfirm()">🔄 Làm mới Token</button>
+                            <button class="btn btn-sm btn-danger" onclick="showBatchDeleteConfirm()">Xóa</button>
+                        </div>
+                    </div>
+
+                    <!-- Resize Handle 2 -->
+                    <div class="workspace-resizer" id="resizeHandle2" data-left="accountPanel" data-right="emailListPanel" data-resize-role="accounts-to-emails"></div>
+
+                    <!-- Emails Column -->
+                    <div class="workspace-panel emails-column" id="emailListPanel">
+                        <div class="column-header">
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <div class="email-tabs" id="folderTabs" style="display:none;border:none;">
+                                    <button class="email-tab active" data-folder="inbox" onclick="switchFolder('inbox')">📨 Hộp thư đến</button>
+                                    <button class="email-tab" data-folder="junkemail" onclick="switchFolder('junkemail')">⚠️ Thư rác</button>
+                                </div>
+                                <span style="font-size:0.82rem;color:var(--text-muted);" id="emailCount"></span>
+                                <span id="methodTag" style="display:none;" class="badge badge-gray"></span>
+                            </div>
+                            <div style="display:flex;gap:4px;">
+                                <button class="btn btn-sm btn-primary" onclick="refreshEmails()">Lấy thư</button>
+                            </div>
+                        </div>
+                        <!-- Current account info bar -->
+                        <div id="currentAccountBar" style="display:none;padding:0.5rem 1rem;background:var(--bg-card);border-bottom:1px solid var(--border-light);font-size:0.82rem;">
+                            <span id="currentAccount" onclick="copyCurrentEmail()" title="Bấm để sao chép địa chỉ email" style="cursor:pointer;">
+                                Hộp thư hiện tại: <strong id="currentAccountEmail"></strong>
+                            </span>
+                        </div>
+                        <div class="column-body" id="emailList">
+                            <div class="empty-state">
+                                <span class="empty-icon">📬</span>
+                                <p>Hãy chọn một tài khoản email ở bên trái</p>
+                            </div>
+                        </div>
+                        <div id="emailBatchActionBar" class="batch-action-bar" style="display:none;">
+                            <span id="emailSelectedCount" style="font-size:0.78rem;color:var(--text-muted);">Đã chọn 0 mục</span>
+                            <div style="flex:1;"></div>
+                            <button class="btn btn-sm btn-danger" onclick="confirmBatchDeleteEmails()">🗑️ Xóa</button>
+                        </div>
+                        <div id="emailDetailSection" style="display:none;border-top:1px solid var(--border);">
+                            <div class="email-detail-toolbar" id="emailDetailToolbar">
+                                <button class="btn btn-sm btn-ghost" onclick="showEmailList()">← Quay lại</button>
+                                <button class="btn btn-sm btn-ghost" onclick="openFullscreenEmail()">🔍 Xem toàn màn hình</button>
+                                <button class="btn btn-sm btn-accent" onclick="extractVerificationFromDetail(this)" title="Trích mã xác minh/liên kết từ nội dung thư" style="font-size:0.72rem;padding:2px 8px;">🔑 Mã xác minh</button>
+                                <label style="display:flex;align-items:center;gap:4px;font-size:0.78rem;margin-left:8px;cursor:pointer;">
+                                    <input type="checkbox" id="trustEmailCheckbox" onchange="toggleTrustMode(this)">
+                                    <span style="user-select:none;">Tin cậy thư này</span>
+                                </label>
+                                <div style="flex:1;"></div>
+                                <button class="btn btn-sm btn-danger" onclick="confirmDeleteCurrentEmail()">🗑️ Xóa</button>
+                            </div>
+                            <div class="email-detail-container" id="emailDetail">
+                                <div class="empty-state">
+                                    <span class="empty-icon">📄</span>
+                                    <p>Chọn một thư để xem chi tiết</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="mailboxCompactLayout" class="mailbox-compact-layout" style="display:none;">
+                    <div class="compact-board">
+                        <div class="board-toolbar">
+                            <div class="toolbar-left">
+                                <span id="compactModeSummary" class="toolbar-meta compact-mode-summary">Hãy chọn nhóm</span>
+                            </div>
+                            <div class="toolbar-right">
+                                <button class="btn-inline ghost" onclick="showTagManagementModal()">Quản lý nhãn</button>
+                                <details class="action-menu">
+                                    <summary class="btn-inline ghost" aria-label="Thao tác tài khoản" title="Thao tác tài khoản">Thao tác tài khoản</summary>
+                                    <div class="menu-panel">
+                                        <button class="menu-item" onclick="event.preventDefault(); event.stopPropagation(); closeCompactMenu(this); showAddAccountModal()">Thêm tài khoản</button>
+                                        <button class="menu-item" onclick="event.preventDefault(); event.stopPropagation(); closeCompactMenu(this); showExportModal()">Xuất tài khoản</button>
+                                        <button class="menu-item" onclick="event.preventDefault(); event.stopPropagation(); closeCompactMenu(this); showRefreshModal()">Làm mới toàn bộ Token</button>
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+
+                        <div id="compactGroupStrip" class="group-strip"></div>
+
+                        <div class="mail-list-wrap">
+                            <div class="mail-head">
+                                <div class="compact-header-cell compact-header-cell-selection">
+                                    <input type="checkbox" id="compactSelectAllCheckbox" onclick="toggleSelectAll()">
+                                </div>
+                                <div class="compact-header-cell">Email</div>
+                                <div class="compact-header-cell">Mã xác minh</div>
+                                <div class="compact-header-cell">Thư mới nhất</div>
+                                <div class="compact-header-cell">Nhãn</div>
+                                <div class="compact-header-cell compact-header-cell-actions">Thao tác</div>
+                            </div>
+                            <div id="compactAccountList" class="mail-rows"></div>
+                        </div>
+
+                        <div id="compactBatchActionBar" class="batch-bar" style="display:none;">
+                            <span id="compactSelectedCount" class="batch-info">Đã chọn 0 mục</span>
+                            <div class="batch-actions">
+                                <button class="btn-inline ghost" onclick="showBatchTagModal('add')">Gắn nhãn</button>
+                                <button class="btn-inline ghost" onclick="showBatchTagModal('remove')">Gỡ nhãn</button>
+                                <button class="btn-inline" onclick="showBatchMoveGroupModal()">Chuyển nhóm</button>
+                                <button class="btn-inline" onclick="showBatchRefreshConfirm()">🔄 Làm mới Token</button>
+                                <button class="btn-inline primary" onclick="showBatchDeleteConfirm()">Xóa</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Page: Temp Emails ===== -->
+            <div class="page page-hidden page-no-padding page-workspace" id="page-temp-emails">
+                <div class="workspace workspace-temp-emails" data-workspace="temp-emails">
+                    <!-- Temp Email List Column -->
+                    <div class="workspace-panel accounts-column" id="tempEmailPanel" style="width:300px;">
+                        <div class="column-header">
+                            <span class="column-title">⚡ Email tạm</span>
+                            <button class="btn btn-sm btn-primary" onclick="generateTempEmail()">+ Tạo</button>
+                        </div>
+                        <div style="padding:12px;border-bottom:1px solid var(--border-light);display:flex;flex-direction:column;gap:8px;">
+                            <select class="form-input" id="tempEmailProviderSelect" onchange="onTempEmailProviderChange(this.value)" title="Chọn Provider để tạo hộp thư">
+                                <option value="legacy_bridge">🔧 GPTMail (Legacy Bridge)</option>
+                                <option value="cloudflare_temp_mail">☁ Cloudflare Temp Mail</option>
+                            </select>
+                            <input type="text" class="form-input" id="tempEmailPrefixInput" placeholder="Tiền tố (tùy chọn)" maxlength="64">
+                            <select class="form-input" id="tempEmailDomainSelect" disabled>
+                                <option value="">Tự gán tên miền</option>
+                            </select>
+                            <div id="tempEmailOptionsHint" class="form-hint" style="margin:0;">Hỗ trợ tiền tố tùy chỉnh và tạo với nhiều tên miền.</div>
+                            <div id="tempEmailOptionsStatus" class="form-error" style="display:none;margin:0;"></div>
+                        </div>
+                        <div class="column-body" id="tempEmailContainer">
+                            <div class="empty-state">
+                                <span class="empty-icon">📭</span>
+                                <p>Chưa có email tạm</p>
+                                <button class="btn btn-primary" onclick="generateTempEmail()">Tạo email tạm đầu tiên</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Temp Email Messages Column -->
+                    <div class="workspace-panel emails-column" id="tempEmailMessagePanel">
+                        <div class="column-header">
+                            <span class="column-title" id="tempEmailCurrentName" onclick="copyTempEmailCurrent()" title="Bấm để sao chép địa chỉ email" style="cursor:pointer;">Chọn một email tạm</span>
+                            <div style="display:flex;gap:4px;">
+                                <button class="btn btn-sm btn-ghost" id="tempEmailRefreshBtn" onclick="if(currentAccount && isTempEmailGroup) loadTempEmailMessages(currentAccount)" style="display:none;">🔄 Lấy thư</button>
+                            </div>
+                        </div>
+                        <div class="column-body" id="tempEmailMessageList">
+                            <div class="empty-state">
+                                <span class="empty-icon">📬</span>
+                                <p>Chọn một email tạm để xem thư</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="workspace-panel emails-column" id="tempEmailDetailSection" style="display:none;border-left:1px solid var(--border);">
+                        <div class="column-header">
+                            <span class="column-title">Chi tiết thư</span>
+                        </div>
+                        <div class="email-detail-toolbar" id="tempEmailDetailToolbar" style="display:none;">
+                            <button class="btn btn-sm btn-ghost" onclick="showEmailList()">← Quay lại</button>
+                            <button class="btn btn-sm btn-ghost" onclick="openFullscreenEmail()">🔍 Xem toàn màn hình</button>
+                            <button class="btn btn-sm btn-accent" onclick="extractVerificationFromDetail(this)" title="Trích mã xác minh/liên kết từ nội dung thư" style="font-size:0.72rem;padding:2px 8px;">🔑 Mã xác minh</button>
+                            <label style="display:flex;align-items:center;gap:4px;font-size:0.78rem;margin-left:8px;cursor:pointer;">
+                                <input type="checkbox" id="tempEmailTrustCheckbox" onchange="toggleTrustMode(this)">
+                                <span style="user-select:none;">Tin cậy thư này</span>
+                            </label>
+                            <div style="flex:1;"></div>
+                            <button class="btn btn-sm btn-danger" onclick="confirmDeleteCurrentEmail()">🗑️ Xóa</button>
+                        </div>
+                        <div class="email-detail-container" id="tempEmailDetail">
+                            <div class="empty-state">
+                                <span class="empty-icon">📄</span>
+                                <p>Chọn một thư để xem chi tiết</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Page: Refresh Log ===== -->
+            <div class="page page-hidden" id="page-refresh-log">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🔄 Nhật ký làm mới</div>
+                    </div>
+                    <div class="card-body" id="refreshLogContainer">
+                        <div class="loading-overlay"><span class="spinner"></span> Đang tải…</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Page: Settings ===== -->
+            <div class="page page-hidden" id="page-settings" style="padding: 1.5rem;">
+                <!-- 整体 Tab 容器（Tab 导航 + 内容区共用一个卡片外壳） -->
+                <div class="settings-card-shell">
+
+                <!-- Tab 导航栏 -->
+                <div class="settings-tab-nav" id="settingsTabNav">
+                    <button class="settings-tab active" data-tab="basic" onclick="switchSettingsTab('basic')">Cơ bản</button>
+                    <button class="settings-tab" data-tab="temp-mail" onclick="switchSettingsTab('temp-mail')">Email tạm</button>
+                    <button class="settings-tab" data-tab="api-security" onclick="switchSettingsTab('api-security')">Bảo mật API</button>
+                    <button class="settings-tab" data-tab="automation" onclick="switchSettingsTab('automation')">Tự động hóa</button>
+                </div>
+
+                <!-- Tab 内容区 -->
+                <div class="settings-tab-content">
+
+                    <!-- Tab 1: 基础 -->
+                    <div class="settings-tab-pane active" id="settings-tab-basic">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">⚙️ Cài đặt cơ bản</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label class="form-label">Mật khẩu đăng nhập</label>
+                                    <input type="password" class="form-input" id="settingsPassword" placeholder="Nhập mật khẩu mới (để trống là giữ nguyên)">
+                                    <div class="form-hint">Mật khẩu dùng để đăng nhập hệ thống</div>
+                                </div>
+
+                                <div style="border-top: 1px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+                                    <div class="card-title" style="font-size: 0.95rem; margin-bottom: 0.8rem;">🤖 AI hỗ trợ đọc mã xác minh</div>
+                                    <div class="form-group">
+                                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+                                            <input type="checkbox" id="settingsVerificationAiEnabled">
+                                            <span class="form-label" style="margin:0;">Bật AI hỗ trợ đọc mã xác minh (toàn hệ thống)</span>
+                                        </label>
+                                        <div class="form-hint">Ưu tiên trích theo quy tắc; chỉ gọi AI dự phòng khi quy tắc không đủ.</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">AI Base URL</label>
+                                        <input type="text" class="form-input" id="settingsVerificationAiBaseUrl" placeholder="https://api.openai.com/v1/chat/completions">
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">AI API Key</label>
+                                        <input type="password" class="form-input" id="settingsVerificationAiApiKey" placeholder="Nhập API Key của AI" autocomplete="off">
+                                        <div class="form-hint" id="verificationAiApiKeyHint">Chưa đặt</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">ID mô hình AI</label>
+                                        <input type="text" class="form-input" id="settingsVerificationAiModel" placeholder="Ví dụ: gpt-4.1-mini">
+                                    </div>
+                                    <div class="form-group" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                        <button class="btn btn-outline" type="button" onclick="testVerificationAiConfig()" id="btnTestVerificationAi" style="font-size: 0.85rem;">🤖 Kiểm tra cấu hình AI</button>
+                                        <span class="form-hint" id="verificationAiTestResult">Nên lưu cấu hình trước khi kiểm tra.</span>
+                                    </div>
+                                </div>
+                                <!-- 保存按钮 -->
+                                <div style="margin-top: 1.5rem;">
+                                    <button class="btn btn-primary" onclick="saveSettings()">💾 Lưu cài đặt</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 2: 临时邮箱 -->
+                    <div class="settings-tab-pane" id="settings-tab-temp-mail">
+                        <!-- Provider 单选按钮组 -->
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="card-body" style="padding: 1rem;">
+                                <div class="form-group" style="margin-bottom: 0;">
+                                    <label class="form-label">Provider email tạm dùng chung</label>
+                                    <div class="provider-radio-group">
+                                        <label class="provider-radio">
+                                            <input type="radio" name="tempMailProvider" value="legacy_bridge" onchange="onTempMailProviderChange('legacy_bridge')">
+                                            <span class="provider-radio-label">
+                                                <span class="provider-name">🔧 GPTMail (Legacy Bridge)</span>
+                                                <span class="provider-desc">Dịch vụ email tạm với tên miền tự dựng</span>
+                                            </span>
+                                        </label>
+                                        <label class="provider-radio">
+                                            <input type="radio" name="tempMailProvider" value="cloudflare_temp_mail" onchange="onTempMailProviderChange('cloudflare_temp_mail')">
+                                            <span class="provider-radio-label">
+                                                <span class="provider-name">☁ Cloudflare Temp Mail</span>
+                                                <span class="provider-desc">Email tạm triển khai bằng CF Worker</span>
+                                            </span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- GPTMail 配置面板 -->
+                        <div class="card" id="gptmailConfigPanel">
+                            <div class="card-header">
+                                <div class="card-title">🔧 Cấu hình GPTMail</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label class="form-label">API Base URL của email tạm</label>
+                                    <input type="text" class="form-input" id="settingsTempMailApiBaseUrl" placeholder="https://mail.example.com">
+                                    <div class="form-hint">Địa chỉ dịch vụ email tạm phía nguồn, để trống là dùng cấu hình mặc định.</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">API Key email tạm</label>
+                                    <input type="text" class="form-input" id="settingsTempMailApiKey" placeholder="Nhập API Key email tạm">
+                                    <div class="form-hint">Dùng cho chức năng email tạm. Trường API Key email tạm bản cũ chỉ được giữ để đọc tương thích và chuyển đổi, không còn là trường cấu hình chính thức.</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Tên miền khả dụng (JSON)</label>
+                                    <textarea class="form-input" id="settingsTempMailDomains" rows="4" placeholder='[
+  {"name": "mail.example.com", "enabled": true},
+  {"name": "temp.example.net", "enabled": true}
+]' style="font-family: monospace; font-size: 0.84rem;"></textarea>
+                                    <div class="form-hint">Hỗ trợ mảng chuỗi hoặc mảng đối tượng { name, enabled } `{name, enabled}` .</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Tên miền mặc định</label>
+                                    <input type="text" class="form-input" id="settingsTempMailDefaultDomain" placeholder="mail.example.com">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Quy tắc tiền tố (JSON)</label>
+                                    <textarea class="form-input" id="settingsTempMailPrefixRules" rows="4" placeholder='{
+  "min_length": 1,
+  "max_length": 32,
+  "pattern": "^[a-z0-9][a-z0-9._-]*$"
+}' style="font-family: monospace; font-size: 0.84rem;"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- CF Worker 配置面板 -->
+                        <div class="card" id="cfWorkerConfigPanel" style="display: none;">
+                            <div class="card-header">
+                                <div class="card-title">☁ Cấu hình Cloudflare Temp Email Worker</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 1rem;">Cấu hình hoàn toàn tách biệt với GPTMail. Triển khai dreamhunter2333/cloudflare_temp_email rồi điền vào đây.</p>
+                                <div class="form-group">
+                                    <label class="form-label">Địa chỉ triển khai CF Worker</label>
+                                    <input type="text" class="form-input" id="settingsCfWorkerBaseUrl" placeholder="https://mail.yourname.workers.dev">
+                                    <div class="form-hint">URL triển khai Cloudflare Worker, không có dấu gạch chéo ở cuối.</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Mật khẩu Admin của CF Worker</label>
+                                    <input type="password" class="form-input" id="settingsCfWorkerAdminKey" placeholder="Giá trị ADMIN_PASSWORDS của CF Worker" autocomplete="off">
+                                    <div class="form-hint">Mật khẩu trong biến môi trường ADMIN_PASSWORDS của CF Worker.</div>
+                                </div>
+                                <div class="form-group" style="margin-top: 0.75rem;">
+                                    <button type="button" class="btn btn-secondary" id="btnSyncCfWorkerDomains" onclick="syncCfWorkerDomains()" style="font-size: 0.85rem;">
+                                        ☁ Đồng bộ tên miền từ CF Worker
+                                    </button>
+                                    <div class="form-hint" id="cfWorkerSyncTime" style="margin-top: 0.4rem;">
+                                        Tự đọc cấu hình tên miền của CF Worker và đồng bộ vào các ô tên miền bên dưới.
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Tên miền khả dụng (chỉ đọc · cập nhật bằng nút đồng bộ)</label>
+                                    <textarea class="form-input readonly-field" id="settingsCfWorkerDomains" rows="4" readonly placeholder="Chưa đồng bộ, hãy bấm nút phía trên" style="font-family: monospace; font-size: 0.84rem;"></textarea>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Tên miền mặc định (chỉ đọc · cập nhật bằng nút đồng bộ)</label>
+                                    <input type="text" class="form-input readonly-field" id="settingsCfWorkerDefaultDomain" readonly placeholder="Chưa đồng bộ">
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Quy tắc tiền tố (JSON)</label>
+                                    <textarea class="form-input" id="settingsCfWorkerPrefixRules" rows="4" placeholder='{
+  "min_length": 1,
+  "max_length": 32,
+  "pattern": "^[a-z0-9][a-z0-9._-]*$"
+}' style="font-family: monospace; font-size: 0.84rem;"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 插件 Provider 配置面板 -->
+                        <div class="card" id="pluginProviderConfigPanel" style="display:none;margin-top:1rem;">
+                            <div class="card-header">
+                                <div class="card-title" id="pluginProviderConfigTitle">🧩 Cấu hình Provider của tiện ích</div>
+                            </div>
+                            <div class="card-body" id="pluginProviderConfigBody" style="padding: 1.5rem;">
+                                <div class="form-hint">Hãy chọn một Provider tiện ích đã cài.</div>
+                            </div>
+                        </div>
+
+                        <!-- 插件管理 -->
+                        <div class="card" id="pluginManagerCard" style="margin-top:1rem;">
+                            <div class="card-header" onclick="PluginManager.toggleCard()" style="cursor:pointer;user-select:none;">
+                                <div style="display:flex;align-items:center;gap:0.75rem;">
+                                    <div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,var(--clr-primary),var(--clr-accent));border-radius:8px;color:white;font-size:0.9rem;">🧩</div>
+                                    <div>
+                                        <div class="card-title">Quản lý tiện ích</div>
+                                        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:0.1rem;">Cài, gỡ và áp dụng tiện ích Provider của bên thứ ba; cấu hình khi chạy được đặt ở khu vực Provider phía trên</div>
+                                    </div>
+                                </div>
+                                <div style="display:flex;align-items:center;gap:0.6rem;">
+                                    <span id="pluginManagerBadge" class="badge" style="display:none;"></span>
+                                    <span class="toggle-icon" id="pluginManagerToggleIcon">▼</span>
+                                </div>
+                            </div>
+                            <div class="card-body" id="pluginManagerBody" style="display:none;">
+                                <div id="pluginManagerContent">
+                                    <div style="text-align:center;padding:1rem;color:var(--text-muted);font-size:0.85rem;">Bấm tiêu đề phía trên để mở quản lý tiện ích…</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 3: API 安全 -->
+                    <div class="settings-tab-pane" id="settings-tab-api-security">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">🔐 Cài đặt bảo mật API</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label class="form-label">API Key mở cho bên ngoài</label>
+                                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                        <input type="password" class="form-input" id="settingsExternalApiKey" placeholder="X-API-Key dùng cho /api/external/*" autocomplete="off" style="flex:1;min-width:260px;">
+                                        <button type="button" class="btn btn-outline" id="btnGenerateExternalApiKey" onclick="generateExternalApiKey()" style="font-size:0.85rem;">Tạo ngẫu nhiên</button>
+                                        <button type="button" class="btn btn-outline" id="btnCopyExternalApiKey" onclick="copyExternalApiKey()" style="font-size:0.85rem;">Sao chép</button>
+                                    </div>
+                                    <div class="form-hint" id="externalApiKeyHint">
+                                        Dùng để xác thực API bên ngoài (header: X-API-Key). Muốn tắt API bên ngoài thì xóa trắng rồi lưu.
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Cấu hình nhiều Key cho API bên ngoài (JSON)</label>
+                                    <textarea class="form-input" id="settingsExternalApiKeysJson" rows="10" placeholder='[
+  {
+    "name": "partner-a",
+    "api_key": "your-key",
+    "enabled": true,
+    "allowed_emails": ["user@example.com"]
+  }
+]' style="font-family: monospace; font-size: 0.84rem;"></textarea>
+                                    <div class="form-hint" id="externalApiKeysJsonHint">
+                                        Dùng để quản lý nhiều Key theo bên gọi, phân quyền phạm vi email và bật/tắt. Giữ nguyên `api_key` đã che nghĩa là không sửa Key đó; xóa trắng rồi lưu nghĩa là xóa toàn bộ Key.
+                                    </div>
+                                </div>
+
+                                <!-- P1：对外 API 公网安全配置 -->
+                                <div id="externalApiAdvancedSettings" style="margin-top: 0.75rem; padding: 1rem; background: var(--bg-secondary); border-radius: 8px; border: 1px solid var(--border-light);">
+                                    <h5 style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--text-muted);">🛡️ Cấu hình bảo mật khi công khai Internet (P1)</h5>
+                                    <div class="form-group">
+                                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                            <input type="checkbox" id="externalApiPublicMode">
+                                            <span class="form-label" style="margin: 0;">Bật chế độ công khai</span>
+                                        </label>
+                                        <div class="form-hint">Khi tắt (mặc định) chỉ xác thực bằng API Key; khi bật sẽ thêm danh sách IP cho phép, giới hạn tần suất, tắt endpoint rủi ro cao…</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Danh sách IP cho phép <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(chỉ áp dụng ở chế độ công khai, để trống là không giới hạn)</span></label>
+                                        <textarea class="form-input" id="externalApiIpWhitelist" rows="2" placeholder='Mỗi dòng một IP hoặc CIDR, ví dụ 192.168.1.0/24' style="font-family: monospace; font-size: 0.85rem;"></textarea>
+                                        <div class="form-hint">Hỗ trợ IP chính xác và định dạng CIDR. Mỗi dòng một mục, khi lưu tự chuyển thành mảng JSON.</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Giới hạn mỗi phút cho mỗi IP <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(chỉ áp dụng ở chế độ công khai)</span></label>
+                                        <input type="number" class="form-input" id="externalApiRateLimit" min="1" max="10000" value="60" style="width: 120px;">
+                                        <div class="form-hint">Số yêu cầu tối đa mỗi phút của một IP (mặc định 60).</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                            <input type="checkbox" id="externalApiDisableRaw">
+                                            <span class="form-label" style="margin: 0;">Tắt endpoint raw (nội dung gốc)</span>
+                                        </label>
+                                        <div class="form-hint">Nên tắt ở chế độ công khai để tránh lộ toàn văn thư gốc.</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                            <input type="checkbox" id="externalApiDisableWait">
+                                            <span class="form-label" style="margin: 0;">Tắt endpoint wait-message (chờ thư mới)</span>
+                                        </label>
+                                        <div class="form-hint">Nên tắt ở chế độ công khai để tránh cạn tài nguyên do kết nối dài (nguy cơ Slowloris).</div>
+                                    </div>
+                                    <div style="border-top: 1px solid var(--border-light); margin-top: 1rem; padding-top: 1rem;">
+                                        <h6 style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--text-muted);">📦 External Pool</h6>
+                                        <div class="form-group">
+                                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                <input type="checkbox" id="poolExternalEnabled">
+                                                <span class="form-label" style="margin: 0;">Bật endpoint external pool</span>
+                                            </label>
+                                            <div class="form-hint">Phải bật mới cho phép gọi `/api/external/pool/*`. Chỉ đặt API Key bên ngoài không tự mở API kho email cho bên ngoài.</div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                <input type="checkbox" id="externalApiDisablePoolClaimRandom">
+                                                <span class="form-label" style="margin: 0;">Tắt pool claim-random</span>
+                                            </label>
+                                            <div class="form-hint">Khi tắt, bên ngoài có thể gọi để nhận ngẫu nhiên tài khoản trong kho.</div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                <input type="checkbox" id="externalApiDisablePoolClaimRelease">
+                                                <span class="form-label" style="margin: 0;">Tắt pool claim-release</span>
+                                            </label>
+                                            <div class="form-hint">Khi tắt, bên ngoài có thể gọi để giải phóng tài khoản đã nhận.</div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                <input type="checkbox" id="externalApiDisablePoolClaimComplete">
+                                                <span class="form-label" style="margin: 0;">Tắt pool claim-complete</span>
+                                            </label>
+                                            <div class="form-hint">Khi tắt, bên ngoài có thể gọi để hoàn tất/ghi kết quả nhận.</div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                                <input type="checkbox" id="externalApiDisablePoolStats">
+                                                <span class="form-label" style="margin: 0;">Tắt pool stats</span>
+                                            </label>
+                                            <div class="form-hint">Khi tắt, bên ngoài có thể đọc thống kê kho email.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab 4: 自动化 -->
+                    <div class="settings-tab-pane" id="settings-tab-automation">
+                        <!-- Token 刷新设置 -->
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="card-header">
+                                <div class="card-title">🔄 Cài đặt làm mới Token</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                        <input type="checkbox" id="enableScheduledRefresh" checked>
+                                        <span class="form-label" style="margin: 0;">Bật làm mới theo lịch</span>
+                                    </label>
+                                    <div class="form-hint">Khi tắt sẽ không tự chạy tác vụ làm mới theo lịch</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Chiến lược làm mới</label>
+                                    <div style="display: flex; gap: 16px; margin-bottom: 12px;">
+                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                            <input type="radio" name="refreshStrategy" value="days" checked onchange="toggleRefreshStrategy()">
+                                            <span>Theo số ngày</span>
+                                        </label>
+                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                            <input type="radio" name="refreshStrategy" value="cron" onchange="toggleRefreshStrategy()">
+                                            <span>Biểu thức Cron</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div id="daysStrategyContainer">
+                                    <div class="form-group">
+                                        <label class="form-label">Chu kỳ làm mới theo lịch <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(tự làm mới mọi tài khoản sau mỗi X ngày)</span></label>
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <input type="number" class="form-input" id="refreshIntervalDays" min="1" max="90" value="30" placeholder="30" style="max-width: 120px;">
+                                            <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 500;">ngày</span>
+                                        </div>
+                                        <div class="form-hint">Nên đặt 30 ngày để Token không hết hạn do 90 ngày không dùng</div>
+                                    </div>
+                                </div>
+                                <div id="cronStrategyContainer" style="display: none;">
+                                    <div class="form-group">
+                                        <label class="form-label">Biểu thức Cron</label>
+                                        <input type="text" class="form-input" id="refreshCron" placeholder="0 2 * * *" value="0 2 * * *">
+                                        <div class="form-hint">Định dạng: phút giờ ngày tháng thứ (ví dụ: 0 2 * * * là 2:00 sáng mỗi ngày)</div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Mẫu thường dùng</label>
+                                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px;">
+                                            <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 * * *')">2:00 sáng mỗi ngày</button>
+                                            <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 * * 1')">2:00 sáng thứ Hai hằng tuần</button>
+                                            <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 1 * *')">2:00 sáng ngày 1 hằng tháng</button>
+                                            <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 2 */3 * *')">2:00 sáng mỗi 3 ngày</button>
+                                            <button class="btn btn-sm btn-secondary" onclick="selectCronExample('0 */12 * * *')">Mỗi 12 giờ</button>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <button class="btn btn-secondary" onclick="validateCronExpression()">Kiểm tra biểu thức</button>
+                                        <div id="cronValidationResult" style="margin-top: 8px; font-size: 0.82rem;"></div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Độ trễ giữa các email <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(thời gian chờ giữa mỗi lần làm mới email)</span></label>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <input type="number" class="form-input" id="refreshDelaySeconds" min="0" max="60" value="5" placeholder="5" style="max-width: 120px;">
+                                        <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 500;">giây</span>
+                                    </div>
+                                    <div class="form-hint">Nên đặt 5-10 giây để tránh gọi dồn dập làm API giới hạn</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 自动轮询设置 -->
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="card-header">
+                                <div class="card-title">🔔 Cài đặt tự động dò thư</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                        <input type="checkbox" id="enableAutoPolling">
+                                        <span class="form-label" style="margin: 0;">Bật tự động dò thư</span>
+                                    </label>
+                                    <div class="form-hint">Khi bật sẽ tự kiểm tra tài khoản hiện tại có thư mới không</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Chu kỳ dò thư <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(khoảng thời gian giữa các lần kiểm tra thư mới)</span></label>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <input type="number" class="form-input" id="pollingInterval" min="3" max="300" value="10" placeholder="10" style="max-width: 120px;">
+                                        <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 500;">giây</span>
+                                    </div>
+                                    <div class="form-hint">Phạm vi: 3-300 giây, nên đặt 5-30 giây</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Số lần dò thư <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(dò tối đa bao nhiêu lần thì dừng)</span></label>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <input type="number" class="form-input" id="pollingCount" min="0" max="100" value="5" placeholder="5" style="max-width: 120px;">
+                                        <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 500;">lần</span>
+                                    </div>
+                                    <div class="form-hint">Phạm vi: 0-100 lần, đặt 0 là dò liên tục</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 邮件通知设置 -->
+                        <div class="card" style="margin-bottom: 1rem;">
+                            <div class="card-header">
+                                <div class="card-title">✉️ Thông báo Email</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                        <input type="checkbox" id="emailNotificationEnabled">
+                                        <span class="form-label" style="margin: 0;">Bật thông báo Email</span>
+                                    </label>
+                                    <div class="form-hint">Ở đây chỉ cấu hình kênh thông báo Email. Email thường phải bật thông báo trong danh sách tài khoản mới được gửi qua Email; email tạm xử lý theo quy tắc thông báo hiện hành. Sau khi bật chỉ thông báo từ các thư mới đến.</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Email nhận thông báo</label>
+                                    <input type="email" class="form-input" id="emailNotificationRecipient" placeholder="Nhập địa chỉ email nhận thông báo">
+                                    <div class="form-hint">Ở đây chỉ cấu hình email nhận của kênh Email, không làm mọi email thường tự gửi.</div>
+                                </div>
+                                <div class="form-group" style="margin-top: 0.5rem;">
+                                    <button class="btn btn-outline" onclick="testEmailNotification()" id="btnTestEmailNotification" style="font-size: 0.85rem;">📨 Gửi email thử</button>
+                                    <div class="form-hint">Theo"lưu trước, kiểm tra sau"; khi thành công nghĩa là"yêu cầu đã gửi, hãy kiểm tra hộp thư đến".</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Telegram 推送设置 -->
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="card-title">📬 Thông báo Telegram</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label class="form-label">Bot Token <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(lấy từ @BotFather)</span></label>
+                                    <input type="password" class="form-input" id="telegramBotToken" placeholder="Nhập Bot Token" autocomplete="off">
+                                    <div class="form-hint">Ở đây chỉ cấu hình kênh thông báo Telegram. Email thường phải bật thông báo trong danh sách tài khoản mới được gửi qua Telegram; email tạm xử lý theo quy tắc thông báo hiện hành.</div>
+                                    <div class="form-hint">Định dạng: 1234567890:AAxxxxxx (để trống là tắt đẩy)</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Chat ID <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(ID người dùng/nhóm nhận thông báo)</span></label>
+                                    <input type="text" class="form-input" id="telegramChatId" placeholder="Nhập Chat ID" style="max-width: 300px;">
+                                    <div class="form-hint">Có thể dùng @userinfobot để lấy Chat ID</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Chu kỳ dò thư <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(khoảng thời gian giữa các lần kiểm tra thư mới)</span></label>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <input type="number" class="form-input" id="telegramPollInterval" min="10" max="86400" value="600" placeholder="600" style="max-width: 120px;">
+                                        <span style="font-size: 0.88rem; color: var(--text-muted); font-weight: 500;">giây</span>
+                                    </div>
+                                    <div class="form-hint">Phạm vi: 10-86400 giây, mặc định 600 giây (10 phút)</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Địa chỉ proxy <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(tùy chọn, dùng khi gọi Telegram API)</span></label>
+                                    <div style="display: flex; align-items: center; gap: 8px;">
+                                        <input type="text" class="form-input" id="telegramProxyUrl" placeholder="socks5://user:pass@host:port hoặc http://host:port" style="max-width: 400px;">
+                                        <button class="btn btn-outline" onclick="testTelegramProxy()" id="btnTestTelegramProxy" style="font-size: 0.85rem; white-space: nowrap;">🔗 Kiểm tra kết nối</button>
+                                        <span id="telegramProxyTestResult" style="font-size: 0.85rem;"></span>
+                                    </div>
+                                    <div class="form-hint">Để trống là kết nối trực tiếp. Định dạng: socks5://host:port hoặc http://host:port</div>
+                                </div>
+                                <div class="form-group" style="margin-top: 0.5rem;">
+                                    <button class="btn btn-outline" onclick="testTelegramPush()" id="btnTestTelegram" style="font-size: 0.85rem;">📨 Gửi tin thử</button>
+                                    <div class="form-hint">Kiểm tra kênh thông báo Telegram hiện tại đã cấu hình đúng chưa</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Webhook 通知设置 -->
+                        <div class="card" style="margin-top: 1rem;">
+                            <div class="card-header">
+                                <div class="card-title">📡 Thông báo Webhook</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <div class="form-group">
+                                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                        <input type="checkbox" id="webhookNotificationEnabled">
+                                        <span class="form-label" style="margin: 0;">Bật thông báo Webhook</span>
+                                    </label>
+                                    <div class="form-hint">Một URL dùng chung; email thường và email tạm đều theo quy tắc tham gia thông báo hiện hành.</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Webhook URL</label>
+                                    <input type="text" class="form-input" id="webhookNotificationUrl" placeholder="https://example.com/webhook">
+                                    <div class="form-hint">Chỉ hỗ trợ http:// hoặc https://, gửi dạng text/plain.</div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="form-label">Webhook Token (tùy chọn)</label>
+                                    <input type="password" class="form-input" id="webhookNotificationToken" placeholder="Nhập Token tùy chọn" autocomplete="off">
+                                    <div class="form-hint">Chỉ khi có giá trị mới kèm header X-Webhook-Token.</div>
+                                </div>
+                                <div class="form-group" style="margin-top: 0.5rem;">
+                                    <button class="btn btn-outline" onclick="testWebhookNotification()" id="btnTestWebhookNotification" style="font-size: 0.85rem;">Kiểm tra Webhook</button>
+                                    <div class="form-hint">Thực hiện theo “lưu trước, kiểm tra sau”; kiểm tra chỉ dùng cấu hình đã lưu.</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Watchtower 一键更新设置 -->
+                        <div class="card" style="margin-top: 1rem;">
+                            <div class="card-header">
+                                <div class="card-title">🔄 Cấu hình cập nhật một chạm</div>
+                            </div>
+                            <div class="card-body" style="padding: 1.5rem;">
+                                <!-- 更新方式选择 -->
+                                <div class="form-group">
+                                    <label class="form-label">Phương thức cập nhật</label>
+                                    <div style="display: flex; gap: 20px; margin-top: 8px;">
+                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                            <input type="radio" name="updateMethod" value="watchtower" checked>
+                                            <span>Watchtower (khuyên dùng)</span>
+                                        </label>
+                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                            <input type="radio" name="updateMethod" value="docker_api">
+                                            <span>Docker API (nâng cao)</span>
+                                        </label>
+                                    </div>
+                                    <div class="form-hint">
+                                        <strong>Watchtower:</strong> Dùng container Watchtower bên ngoài để quản lý cập nhật (khuyên dùng, an toàn hơn)<br>
+                                        <strong>Docker API:</strong> Container tự cập nhật trực tiếp qua Docker API (cần mount docker.sock, có rủi ro bảo mật)
+                                    </div>
+                                </div>
+                                 
+                                 <!-- Docker API 安全警告 -->
+                                 <div class="form-hint" id="dockerApiWarning" style="background: var(--bg-danger, #f8d7da); padding: 12px; border-radius: 6px; margin-bottom: 1rem; border-left: 3px solid var(--danger, #dc3545); display: none;" data-i18n-html="docker-api-warning">
+                                     <strong>⚠️ Cảnh báo bảo mật chế độ Docker API: </strong><br>
+                                     1. Cần mount trong docker-compose.yml <code>/var/run/docker.sock</code><br>
+                                     2. Cần đặt trong .env <code>DOCKER_SELF_UPDATE_ALLOW=true</code><br>
+                                     3. ⚠️ Thao tác này cấp cho container toàn quyền Docker API, hãy dùng thận trọng<br>
+                                     4. Chỉ nên bật trong môi trường thử nghiệm hoặc mạng tin cậy
+                                 </div>
+
+                                 <!-- 部署信息警告容器（动态加载，所有更新方式均显示） -->
+                                 <div id="deploymentWarnings" style="margin-bottom: 1rem;"></div>
+
+                                 <!-- 手动触发更新按钮 -->
+                                 <div class="form-group" style="margin-bottom: 1.5rem; padding: 1rem; background: var(--bg-card, #f8f9fa); border-radius: 8px; border: 1px solid var(--border, #dee2e6);">
+                                     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                                         <div>
+                                             <div style="font-weight: 600; font-size: 0.95rem; color: var(--text);">🚀 Kích hoạt cập nhật container</div>
+                                             <div class="form-hint" style="margin-top: 4px;">Tải image mới nhất và khởi động lại container theo phương thức đã chọn ở trên</div>
+                                         </div>
+                                         <button class="btn btn-primary" id="btnManualTriggerUpdate" onclick="manualTriggerUpdate()" style="white-space: nowrap;">
+                                             Cập nhật ngay
+                                         </button>
+                                     </div>
+                                     <div id="manualUpdateResult" style="margin-top: 8px; font-size: 0.85rem; display: none;"></div>
+                                 </div>
+
+                                 <!-- Watchtower 配置区域 -->
+                                 <div id="watchtowerConfigArea">
+                                     <!-- 首次配置引导 -->
+                                     <div class="form-hint" style="background: var(--bg-accent, #fff3cd); padding: 12px; border-radius: 6px; margin-bottom: 1rem; border-left: 3px solid var(--warning, #ffc107);" data-i18n-html="watchtower-setup-guide">
+                                        <strong>📌 Hướng dẫn cấu hình lần đầu: </strong><br>
+                                        1. Trong <code>.env</code> tệp, đặt <code>WATCHTOWER_HTTP_API_TOKEN</code>(dùng <code>python -c "import secrets; print(secrets.token_hex(32))"</code> để tạo)<br>
+                                        2. Dùng <code>docker-compose up -d</code> để khởi động lại container và áp dụng Token<br>
+                                        3. Cấu hình cùng Token đó bên dưới rồi lưu cài đặt<br>
+                                        4. Bấm"Kiểm tra kết nối"để xác nhận cấu hình đúng
+                                    </div>
+                                     <div class="form-group">
+                                         <label class="form-label">Địa chỉ API của Watchtower <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400;">(địa chỉ mạng nội bộ Docker)</span></label>
+                                         <input type="text" class="form-input" id="watchtowerUrl" placeholder="http://watchtower:8080" style="max-width: 400px;">
+                                         <div class="form-hint">Mặc định http://watchtower:8080, chỉ dùng được khi triển khai bằng Docker</div>
+                                     </div>
+                                    <div class="form-group">
+                                        <label class="form-label">Watchtower API Token</label>
+                                        <input type="password" class="form-input" id="watchtowerToken" placeholder="Nhập Watchtower HTTP API Token" autocomplete="off" style="max-width: 400px;">
+                                        <div class="form-hint">Phải giống WATCHTOWER_HTTP_API_TOKEN trong docker-compose. Để trống là đọc biến môi trường.</div>
+                                    </div>
+                                    <div class="form-group" style="margin-top: 0.5rem;">
+                                        <div style="display: flex; align-items: center; gap: 8px;">
+                                            <button class="btn btn-outline" onclick="testWatchtower()" id="btnTestWatchtower" style="font-size: 0.85rem;">🔗 Kiểm tra kết nối</button>
+                                            <span id="watchtowerTestResult" style="font-size: 0.85rem;"></span>
+                                        </div>
+                                        <div class="form-hint">Kiểm tra dịch vụ Watchtower truy cập được và Token đúng</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- 更新方式切换（Watchtower/Docker API）的显隐逻辑已迁移到 static/js/main.js -->
+                    </div>
+
+                </div>
+                </div><!-- /settings-card-shell -->
+            </div>
+
+            <!-- ===== Page: Pool Admin ===== -->
+            <div class="page page-hidden" id="page-pool-admin">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">🎱 Quản lý kho email</div>
+                    </div>
+                    <div class="card-body" id="poolAdminContainer">
+                        <!-- 筛选栏：横向紧凑排列 -->
+                        <div class="pool-admin-toolbar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:0.8rem;">
+                            <select id="poolAdminInPoolFilter" class="form-select" style="width:auto;min-width:90px;" onchange="loadPoolAdmin(true)">
+                                <option value="all">Tất cả</option>
+                                <option value="true">Trong kho</option>
+                                <option value="false">Ngoài kho</option>
+                            </select>
+                            <select id="poolAdminStatusFilter" class="form-select" style="width:auto;min-width:110px;" onchange="loadPoolAdmin(true)">
+                                <option value="">Mọi trạng thái</option>
+                                <option value="available">Khả dụng</option>
+                                <option value="claimed">Đang chiếm dụng</option>
+                                <option value="cooldown">Đang chờ nguội</option>
+                                <option value="used">Đã dùng</option>
+                                <option value="frozen">Đóng băng</option>
+                                <option value="retired">Ngừng sử dụng</option>
+                            </select>
+                            <select id="poolAdminProviderFilter" class="form-select" style="width:auto;min-width:100px;" onchange="loadPoolAdmin(true)">
+                                <option value="">Mọi loại</option>
+                                <option value="outlook">Outlook</option>
+                                <option value="imap">IMAP</option>
+                                <option value="custom">Custom</option>
+                                <option value="cloudflare_temp_mail">CF Temp Mail</option>
+                            </select>
+                            <select id="poolAdminGroupFilter" class="form-select" style="width:auto;min-width:110px;" onchange="loadPoolAdmin(true)">
+                                <option value="">Mọi nhóm</option>
+                            </select>
+                            <input type="text" id="poolAdminSearch" class="form-input" placeholder="Tìm email…" style="width:180px;min-width:140px;" oninput="debouncePoolAdminSearch()">
+                            <div style="flex:1;"></div>
+                            <!-- 批量操作区 -->
+                            <div id="poolAdminBatchBar" style="display:none;align-items:center;gap:8px;">
+                                <span id="poolAdminBatchCount" style="font-size:0.78rem;color:var(--text-muted);"></span>
+                                <button class="btn btn-sm btn-primary" onclick="batchPoolAdminAction('move_into_pool')">Đưa vào hàng loạt</button>
+                                <button class="btn btn-sm btn-ghost" onclick="batchPoolAdminAction('move_out_of_pool')">Đưa ra hàng loạt</button>
+                            </div>
+                        </div>
+                        <div id="poolAdminTableWrapper">
+                            <div class="loading-overlay"><span class="spinner"></span> Đang tải…</div>
+                        </div>
+                        <div class="pool-admin-pagination" id="poolAdminPagination" style="margin-top:0.8rem;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Page: Audit ===== -->
+            <div class="page page-hidden" id="page-audit">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">📋 Nhật ký kiểm tra</div>
+                    </div>
+                    <div class="card-body" id="auditLogContainer">
+                        <div class="loading-overlay"><span class="spinner"></span> Đang tải…</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast container -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    {% include 'partials/modals.html' %}
+
+    {% include 'partials/scripts.html' %}
+</body>
+
+</html>

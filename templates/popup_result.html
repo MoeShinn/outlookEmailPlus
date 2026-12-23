@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Callback OAuth</title>
+    <style>
+        body { font-family: system-ui; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f5f5f5; }
+        .card { background: white; border-radius: 8px; padding: 32px; max-width: 400px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .btn { padding: 8px 16px; border: none; border-radius: 4px; cursor: pointer; margin: 4px; }
+        .btn-primary { background: #0078d4; color: white; }
+        .btn-secondary { background: #e0e0e0; }
+        .guidance { color: #666; font-size: 14px; margin-top: 12px; }
+    </style>
+</head>
+<body>
+    {% if error %}
+    <div class="card">
+        <h2>⚠️ Chưa hoàn tất cấp quyền</h2>
+        <p><strong>{{ error_code }}</strong></p>
+        <p>{{ error_description }}</p>
+        <p class="guidance">💡 {{ guidance }}</p>
+        <button class="btn btn-secondary" onclick="window.close()">Đóng</button>
+    </div>
+    {% else %}
+    <div class="card">
+        <h2>✅ Cấp quyền thành công</h2>
+        <p>Hãy sao chép toàn bộ URL trên thanh địa chỉ rồi dán vào mục “Đổi thủ công” của trang Công cụ Token</p>
+        <button class="btn btn-primary" onclick="copyCurrentUrl()">📋 Sao chép địa chỉ callback</button>
+        <button class="btn btn-secondary" onclick="window.close()">Đóng</button>
+        <p id="copy-tip" style="display:none; color:green; margin-top:8px;">✓ Đã sao chép</p>
+    </div>
+    {% endif %}
+
+    <script>
+    function copyCurrentUrl() {
+        navigator.clipboard.writeText(window.location.href).then(function() {
+            document.getElementById('copy-tip').style.display = 'block';
+        });
+    }
+    </script>
+</body>
+</html>

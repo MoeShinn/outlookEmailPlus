@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đăng nhập - Quản lý thư Outlook</title>
+    <link rel="icon" type="image/png" href="/img/ico.png">
+    <link rel="stylesheet" href="/static/css/main.css">
+    <style>
+        body { margin: 0; }
+    </style>
+</head>
+<body>
+    <div id="auth-page">
+        <div class="auth-card">
+            <div class="auth-logo">
+                <div class="logo-icon">📬</div>
+                <h1>Quản lý thư Outlook</h1>
+                <p>Đăng nhập an toàn để quản lý tài khoản email của bạn</p>
+            </div>
+
+            <div id="errorMessage" class="form-error" style="display:none; margin-bottom:1rem; padding:0.7rem 1rem; background:rgba(192,57,43,0.08); border:1px solid rgba(192,57,43,0.2); border-radius:var(--radius-sm);"></div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label class="form-label" for="password">Mật khẩu đăng nhập</label>
+                    <input type="password" class="form-input" id="password" placeholder="Hãy nhập mật khẩu" autofocus required>
+                </div>
+                <button type="submit" class="btn btn-primary" id="loginBtn" style="width:100%; padding:0.7rem; font-size:0.95rem;">Đăng nhập</button>
+            </form>
+
+            <p style="text-align:center; font-size:0.72rem; color:var(--text-muted); margin-top:1.5rem;">
+                Công cụ quản lý thư Outlook · Truy cập an toàn
+            </p>
+        </div>
+    </div>
+
+    <script src="/static/js/i18n.js"></script>
+    <script>
+        async function handleLogin(event) {
+            event.preventDefault();
+            const password = document.getElementById('password').value;
+            const loginBtn = document.getElementById('loginBtn');
+            const errorMessage = document.getElementById('errorMessage');
+            const pickApiMessage = window.pickApiMessage || ((payload, zh) => zh);
+            const translateText = window.translateAppText || ((text) => text);
+
+            if (!password) {
+                errorMessage.textContent = translateText('Hãy nhập mật khẩu');
+                errorMessage.style.display = 'block';
+                return;
+            }
+
+            loginBtn.disabled = true;
+            loginBtn.textContent = translateText('Đang đăng nhập...');
+            errorMessage.style.display = 'none';
+
+            try {
+                const response = await fetch('/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    window.location.href = '/';
+                } else {
+                    const msg = (data.error && typeof data.error === 'object')
+                        ? pickApiMessage(data.error, 'Đăng nhập thất bại', 'Login failed')
+                        : translateText(data.error || 'Đăng nhập thất bại');
+                    errorMessage.textContent = msg;
+                    errorMessage.style.display = 'block';
+                    loginBtn.disabled = false;
+                    loginBtn.textContent = translateText('Đăng nhập');
+                }
+            } catch (error) {
+                errorMessage.textContent = translateText('Lỗi mạng, hãy thử lại');
+                errorMessage.style.display = 'block';
+                loginBtn.disabled = false;
+                loginBtn.textContent = translateText('Đăng nhập');
+            }
+        }
+
+        document.getElementById('password').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                document.getElementById('loginForm').dispatchEvent(new Event('submit'));
+            }
+        });
+    </script>
+</body>
+</html>

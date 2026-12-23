@@ -1,0 +1,16 @@
+export default {
+  'menu.login': 'Đăng nhập',
+  'menu.overview': 'Tổng quan',
+  'menu.mailbox': 'Hộp thư',
+  'menu.accounts': 'Tài khoản',
+  'menu.groups': 'Nhóm',
+  'menu.tempEmails': 'Email tạm',
+  'menu.poolAdmin': 'Kho email',
+  'menu.plugins': 'Tiện ích',
+  'menu.refreshLog': 'Nhật ký làm mới',
+  'menu.settings': 'Cài đặt',
+  'menu.audit': 'Nhật ký kiểm tra',
+  'menu.tokenTool': 'Công cụ Token',
+  'menu.exception.404': '404',
+  'menu.account.logout': 'Đăng xuất',
+};
