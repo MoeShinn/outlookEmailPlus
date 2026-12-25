@@ -113,3 +113,6 @@ mat-khau-dang-nhap.txt
 build/
 dist/
 *.spec
+
+# Cấu hình build bản desktop
+!desktop.spec
